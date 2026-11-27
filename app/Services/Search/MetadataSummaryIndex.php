@@ -6,7 +6,6 @@ use App\Models\DatasetVersion;
 use App\Services\DatasetService;
 use App\Services\Gwdm\GwdmHandlerFactory;
 use App\Services\TypesenseService;
-use Illuminate\Support\Facades\Log;
 use App\Services\Search\SearchTraits\IndexesEmbeddedDocuments;
 
 /**
@@ -164,7 +163,7 @@ class MetadataSummaryIndex
     }
 
     /**
-     * Avoid repeats that are different only in capitals.
+     * Avoid repeats related to case and whitespace.
      *
      * @param  array<mixed>  $items
      */
