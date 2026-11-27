@@ -16,14 +16,17 @@ use Illuminate\Support\Facades\Log;
  * contributes, so the documents always match what dataset search shows.
  *
  * The using class provides a promoted `$typesense` (TypesenseService),
- * configKey(), defaultCollectionName(), documentNoun(), schema() and
+ * configKey(), documentNoun(), schema() and
  * documentsFor().
  */
 trait IndexesEmbeddedDocuments
 {
     private ?TypesenseService $writer = null;
+
     abstract public static function collectionName(): string;
+
     abstract public static function partners(): array;
+
     abstract public static function indexesPartner(string $partner): bool;
 
     abstract public static function configKey(): string;
@@ -32,9 +35,6 @@ trait IndexesEmbeddedDocuments
     {
         return config(static::configKey().'.'.$key, $default);
     }
-
-    /** The collection's name when the config block has no `collection`. */
-    abstract protected static function defaultCollectionName(): string;
 
     /** What one document is called in logs and progress events. */
     abstract public static function documentNoun(): string;
@@ -47,7 +47,6 @@ trait IndexesEmbeddedDocuments
 
     /** Whether the feature is on when the config block has no `enabled`. */
 
-
     /** The 'skipped' reason for a version with no documents. */
     protected static function emptyReason(): string
     {
@@ -58,7 +57,6 @@ trait IndexesEmbeddedDocuments
      * Indexing follows Scout's driver, so tests and environments without
      * Typesense skip it rather than fail.
      */
-
 
     /**
      * Drops and recreates the collection, then indexes every eligible

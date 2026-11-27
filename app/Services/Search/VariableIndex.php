@@ -2,12 +2,10 @@
 
 namespace App\Services\Search;
 
-use App\Models\Dataset;
 use App\Models\DatasetVersion;
 use App\Services\DatasetService;
-use App\Services\TypesenseService;
-use Illuminate\Support\Facades\Log;
 use App\Services\Search\SearchTraits\IndexesEmbeddedDocuments;
+use App\Services\TypesenseService;
 
 /**
  * The Typesense collection behind variable search: one document per column
@@ -19,12 +17,10 @@ use App\Services\Search\SearchTraits\IndexesEmbeddedDocuments;
  */
 class VariableIndex
 {
-    use IndexesEmbeddedDocuments;    
-    private ?TypesenseService $writer = null;
+    use IndexesEmbeddedDocuments;
 
-    public function __construct(private readonly TypesenseService $typesense)
-    {
-    }
+    public function __construct(private readonly TypesenseService $typesense) {}
+
     public static function configKey(): string
     {
         return 'typesense.variables';
@@ -38,12 +34,6 @@ class VariableIndex
     public static function documentNoun(): string
     {
         return 'variables';
-    }
-
-    // Variable search predates the switch, so it stays on unless config says otherwise.
-    protected static function enabledByDefault(): bool
-    {
-        return true;
     }
 
     /**
@@ -113,7 +103,6 @@ class VariableIndex
         ];
     }
 
-
     /**
      * The variable documents for a dataset version, read from the
      * reconstructed GWDM envelope (delta versions carry no metadata).
@@ -170,5 +159,4 @@ class VariableIndex
     {
         return trim(preg_replace('/[\s_.\-]+/', ' ', $name));
     }
-
 }

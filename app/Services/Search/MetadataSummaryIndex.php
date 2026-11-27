@@ -5,12 +5,11 @@ namespace App\Services\Search;
 use App\Models\DatasetVersion;
 use App\Services\DatasetService;
 use App\Services\Gwdm\GwdmHandlerFactory;
-use App\Services\TypesenseService;
 use App\Services\Search\SearchTraits\IndexesEmbeddedDocuments;
+use App\Services\TypesenseService;
 
 /**
- * The Typesense collection behind summary metadata search: one document per field in the summary section.metadata, embedded from its readable name and
- * description.
+ * The Typesense collection behind summary metadata search: one document per field in the summary section.metadata.
  *
  * Only the dataset's indexed version (DatasetVersion::shouldBeSearchable)
  * contributes, so the documents always match what dataset search shows.
@@ -19,14 +18,13 @@ class MetadataSummaryIndex
 {
     use IndexesEmbeddedDocuments;
 
-    public function __construct(private readonly TypesenseService $typesense)
-    {
-    }
+    public function __construct(private readonly TypesenseService $typesense) {}
 
     public static function configKey(): string
     {
         return 'typesense.summary_embedding_config';
     }
+
     protected static function defaultCollectionName(): string
     {
         return 'metadata_summary';
@@ -36,6 +34,7 @@ class MetadataSummaryIndex
     {
         return 'documents';
     }
+
     // Keeps the existing 'skipped' reason rather than the default 'no documents'.
     protected static function emptyReason(): string
     {
@@ -95,7 +94,7 @@ class MetadataSummaryIndex
 
                 ['name' => 'field',              'type' => 'string',   'facet' => true],
                 ['name' => 'text',               'type' => 'string'],
-                
+
                 [
                     'name' => 'embedding',
                     'type' => 'float[]',
@@ -107,7 +106,6 @@ class MetadataSummaryIndex
             ],
         ];
     }
- 
 
     /**
      * The summary documents for a dataset version, read from the
@@ -123,14 +121,14 @@ class MetadataSummaryIndex
         );
 
         $fields = app(GwdmHandlerFactory::class)->resolve($envelope['gwdmVersion'] ?? $version->gwdm_version ?? '2.0')
-        ->toSearchableFields($envelope);
+            ->toSearchableFields($envelope);
 
-        $base = [            
+        $base = [
             'dataset_id' => (string) $version->dataset_id,
             'datasetTitle' => (string) ($version->title ?: data_get($envelope, 'metadata.summary.title', '')),
             'publisherName' => (string) ($fields['publisherName'] ?? ''),
             'publisherGatewayId' => (string) data_get($envelope, 'metadata.summary.publisher.gatewayId', ''),
-            'partnerContext' => (string) ($version->dataset?->partner_context ?? 'HDRUK'), 
+            'partnerContext' => (string) ($version->dataset?->partner_context ?? 'HDRUK'),
             'datasetType' => array_values((array) ($fields['dataType'] ?? [])),
             'datasetSubType' => array_values((array) ($fields['dataSubType'] ?? [])),
             'populationSize' => (int) ($fields['populationSize'] ?? -1),
@@ -140,26 +138,27 @@ class MetadataSummaryIndex
         $documents = [];
         foreach ($this->fieldTexts($version, $envelope, $fields) as $field => $text) {
             $documents[] = $base + [
-                'id'    => "{$version->dataset_id}-{$field}",
+                'id' => "{$version->dataset_id}-{$field}",
                 'field' => $field,
-                'text'  => $text,
+                'text' => $text,
             ];
         }
 
         return $documents;
     }
 
-    private function fieldTexts(DatasetVersion $version, array $envelope, array $fields): array {
+    private function fieldTexts(DatasetVersion $version, array $envelope, array $fields): array
+    {
         $title = $this->clean((string) ($version->title ?: data_get($envelope, 'metadata.summary.title', '')));
         $aliases = data_get($envelope, 'metadata.summary.datasetAliases') ?? [];
 
         return array_filter([
-                'title' => $title,
-                'keywords' => $this->listText((array) ($fields['keywords'] ?? [])),
-                'aliases' => $this->listText((array) $aliases),
-                'abstract' => $this->clean((string) ($fields['abstract'] ?? '')),
-                'description' => $this->clean((string) ($fields['description'] ?? '')),
-            ], fn (string $text) => $text !== '');
+            'title' => $title,
+            'keywords' => $this->listText((array) ($fields['keywords'] ?? [])),
+            'aliases' => $this->listText((array) $aliases),
+            'abstract' => $this->clean((string) ($fields['abstract'] ?? '')),
+            'description' => $this->clean((string) ($fields['description'] ?? '')),
+        ], fn (string $text) => $text !== '');
     }
 
     /**
@@ -167,7 +166,8 @@ class MetadataSummaryIndex
      *
      * @param  array<mixed>  $items
      */
-    private function listText(array $items): string {
+    private function listText(array $items): string
+    {
         $unique = [];
         foreach ($items as $item) {
             $item = $this->clean((string) $item);
@@ -176,10 +176,12 @@ class MetadataSummaryIndex
                 $unique[$key] = $item;
             }
         }
+
         return implode(', ', $unique);
     }
 
-    private function clean(string $text): string {
+    private function clean(string $text): string
+    {
         $text = html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5);
         // remove email addresses and markdown symbols
         $text = preg_replace('/[\w.+-]+@[\w-]+(\.[\w-]+)+/u', '[email removed]', $text) ?? '';
@@ -187,5 +189,4 @@ class MetadataSummaryIndex
 
         return trim(preg_replace('/\s+/u', ' ', $text) ?? '');
     }
-
 }
