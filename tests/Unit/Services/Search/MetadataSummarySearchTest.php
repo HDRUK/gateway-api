@@ -7,6 +7,7 @@ use App\Http\Requests\Search\MetadataSummarySearch as MetadataSummarySearchReque
 use App\Models\DatasetVersion;
 use App\Services\Search\MetadataSummaryIndex;
 use App\Services\Search\MetadataSummarySearch;
+use App\Services\Search\VariableIndex;
 use App\Services\TypesenseService;
 use Illuminate\Support\Facades\Validator;
 use Laravel\Pennant\Feature;
@@ -279,6 +280,14 @@ class MetadataSummarySearchTest extends TestCase
         $result = $service->search(['asthma']);
 
         $this->assertSame([1, 2], array_column($result['datasets'], 'id'));
+    }
+
+    public function test_each_index_has_its_own_collection(): void
+    {
+        config(['scout.prefix' => '']);
+
+        $this->assertSame('dataset_variables', VariableIndex::collectionName());
+        $this->assertSame('metadata_summary', MetadataSummaryIndex::collectionName());
     }
 
     // --- Request validation -----------------------------------------------

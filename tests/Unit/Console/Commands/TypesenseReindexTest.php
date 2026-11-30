@@ -6,6 +6,8 @@ use App\Exceptions\TypesenseReindexException;
 use App\Jobs\ReindexTypesenseEntity;
 use App\Models\Tool;
 use App\Services\Search\CollectionReindexer;
+use App\Services\Search\MetadataSummaryIndex;
+use App\Services\Search\VariableIndex;
 use Auditor;
 use Mockery;
 use Mockery\MockInterface;
@@ -94,4 +96,73 @@ class TypesenseReindexTest extends TestCase
 
         (new ReindexTypesenseEntity('tools'))->withFakeQueueInteractions()->handle($this->reindexer);
     }
+
+    public function test_metadata_summary_reports_each_dataset_and_what_it_skipped(): void
+    {
+        // A fake index: rebuild() sends the events a real rebuild would.
+        $index = Mockery::mock(MetadataSummaryIndex::class);
+        $index->shouldReceive('rebuild')->once()->andReturnUsing(function (callable $progress) {
+            $progress('creating', []);
+            $progress('started', ['datasets' => 2]);
+            $progress('dataset', ['dataset_id' => 7, 'title' => 'Study', 'documents' => 3]);
+            $progress('indexed', ['dataset_id' => 7, 'documents' => 3, 'failed' => 0]);
+            $progress('skipped', ['dataset_id' => 8, 'reason' => 'not searchable']);
+
+            return 3;
+        });
+        $this->app->instance(MetadataSummaryIndex::class, $index); // the command gets the fake
+
+        $this->artisan('typesense:reindex', ['entity' => 'metadata_summary'])
+            ->expectsOutputToContain('dataset 7: 3 documents in')
+            ->expectsOutputToContain('Skipped 1: not searchable.')
+            ->assertSuccessful();
+    }
+
+    public function test_variables_reports_each_dataset_and_what_it_skipped(): void
+    {
+        $index = Mockery::mock(VariableIndex::class);
+        $index->shouldReceive('rebuild')->once()->andReturnUsing(function (callable $progress) {
+            $progress('creating', []);
+            $progress('started', ['datasets' => 2]);
+            $progress('dataset', ['dataset_id' => 7, 'title' => 'Study', 'variables' => 3]);
+            $progress('indexed', ['dataset_id' => 7, 'variables' => 3, 'failed' => 0]);
+            $progress('skipped', ['dataset_id' => 8, 'reason' => 'not searchable']);
+
+            return 3;
+        });
+        $this->app->instance(VariableIndex::class, $index);
+
+        $this->artisan('typesense:reindex', ['entity' => 'variables'])
+            ->expectsOutputToContain('dataset 7: 3 variables in')
+            ->expectsOutputToContain('Skipped 1: not searchable.')
+            ->assertSuccessful();
+    }
+
+    public function test_a_failed_dataset_fails_the_command(): void
+    {
+        $index = Mockery::mock(MetadataSummaryIndex::class);
+        $index->shouldReceive('rebuild')->once()->andReturnUsing(function (callable $progress) {
+            $progress('started', ['datasets' => 1]);
+            $progress('failed', ['dataset_id' => 7, 'error' => 'timed out']);
+
+            return 0;
+        });
+        $this->app->instance(MetadataSummaryIndex::class, $index);
+
+        $this->artisan('typesense:reindex', ['entity' => 'metadata_summary'])
+            ->expectsOutputToContain('dataset 7: timed out')
+            ->expectsOutputToContain('1 datasets failed')
+            ->assertFailed();
+    }
+    public function test_upsert_does_not_apply_to_the_metadata_summary(): void
+    {
+        $index = Mockery::mock(MetadataSummaryIndex::class);
+        $index->shouldNotReceive('rebuild');
+        $this->app->instance(MetadataSummaryIndex::class, $index);
+
+        $this->artisan('typesense:reindex', ['entity' => 'metadata_summary', '--upsert' => true])
+            ->expectsOutputToContain('--upsert does not apply to metadata_summary')
+            ->assertFailed();
+    }
+
 }

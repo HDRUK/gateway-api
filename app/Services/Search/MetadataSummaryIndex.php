@@ -25,11 +25,6 @@ class MetadataSummaryIndex
         return 'typesense.summary_embedding_config';
     }
 
-    protected static function defaultCollectionName(): string
-    {
-        return 'metadata_summary';
-    }
-
     public static function documentNoun(): string
     {
         return 'documents';

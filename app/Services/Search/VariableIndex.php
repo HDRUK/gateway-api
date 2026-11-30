@@ -26,11 +26,6 @@ class VariableIndex
         return 'typesense.variables';
     }
 
-    protected static function defaultCollectionName(): string
-    {
-        return 'dataset_variables';
-    }
-
     public static function documentNoun(): string
     {
         return 'variables';
