@@ -210,7 +210,12 @@ class DatasetCollabController extends Controller
             }
 
             $existingIssued = $dataset->lastMetadata()['original_metadata']['issued'] ?? null;
-            $seed = $this->collabMetadataSeed($team, $dataset->id, $existingIssued);
+            $seed = $this->collabMetadataSeed(
+                $team,
+                $dataset->id,
+                $existingIssued,
+                $shareToken->creator?->email,
+            );
 
             $forced = [
                 'version' => $seed['version'],

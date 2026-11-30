@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Dataset;
+use App\Services\Gwdm\SavedBy;
+use App\Enums\DatasetOrigin;
 use App\Models\DatasetVersion;
 use App\Models\DatasetVersionHasDatasetVersion;
 use App\Models\Publication;
@@ -19,9 +21,6 @@ use Tests\Traits\MockExternalApis;
 /**
  * Covers dataset/publication linkage extraction, free-text fallback, and
  * resolved-title read-back via DatasetService/Gwdm2xHandler.
- *
- * Drives DatasetService/handlers directly; the x-gwdm-version header steers
- * the target GWDM version via GwdmVersionContext.
  */
 class DatasetVersionLinkageTest extends TestCase
 {
@@ -33,11 +32,6 @@ class DatasetVersionLinkageTest extends TestCase
     protected function setUp(): void
     {
         $this->commonSetUp();
-    }
-
-    private function setGwdmHeader(string $version): void
-    {
-        request()->headers->set('x-gwdm-version', $version);
     }
 
     private function service(): DatasetService
@@ -76,7 +70,6 @@ class DatasetVersionLinkageTest extends TestCase
         $team = Team::first();
         $user = User::first();
 
-        $this->setGwdmHeader('2.0');
         $created = $this->service()->create(
             [
                 'metadata' => $metadata,
@@ -86,8 +79,10 @@ class DatasetVersionLinkageTest extends TestCase
                 'create_origin' => Dataset::ORIGIN_MANUAL,
             ],
             $team,
+            SavedBy::person($user->id, DatasetOrigin::MANUAL),
             null,
             null,
+            targetGwdmVersion: '2.0',
         );
 
         $this->assertTrue($created['translated']);

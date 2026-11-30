@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\DatasetOrigin;
 use App\Models\Base\BaseTypesenseModel;
 use App\Observers\DatasetVersionObserver;
 use App\Services\DatasetService;
@@ -62,6 +63,13 @@ class DatasetVersion extends BaseTypesenseModel
     protected $casts = [
         'metadata' => 'array',
         'patch' => 'array',
+        'user_id' => 'integer',
+        'origin' => DatasetOrigin::class,
+    ];
+
+    protected $hidden = [
+        'user_id',
+        'origin',
     ];
 
     /**
@@ -87,6 +95,9 @@ class DatasetVersion extends BaseTypesenseModel
         'gwdm_version',
         'source_schema_model',
         'source_schema_version',
+        'active_date',
+        'user_id',
+        'origin',
     ];
 
     /**
@@ -266,6 +277,12 @@ class DatasetVersion extends BaseTypesenseModel
         return $this->belongsTo(Dataset::class, 'dataset_id', 'id')
             ->where('status', 'ACTIVE')
             ->select(['id', 'status', 'is_cohort_discovery', 'team_id']);
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function savedByUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
     }
 
     public function linkedCollections(): BelongsToMany

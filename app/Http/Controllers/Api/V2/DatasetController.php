@@ -7,9 +7,11 @@ use Config;
 use Exception;
 use App\Models\Dataset;
 use App\Models\Team;
+use App\Context\GwdmVersionContext;
 use App\Context\OutputSchemaContext;
 use App\Context\PartnerContext;
 use App\Services\DatasetService;
+use App\Services\Gwdm\SavedBy;
 use App\Http\Traits\CheckAccess;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V2\Dataset\GetDataset;
@@ -35,6 +37,7 @@ class DatasetController extends Controller
         private readonly DatasetService $datasetService,
         private readonly PartnerContext $partnerContext,
         private readonly OutputSchemaContext $outputSchemaContext,
+        private readonly GwdmVersionContext $gwdmVersionContext,
     ) {
     }
 
@@ -284,8 +287,10 @@ class DatasetController extends Controller
             $result = $this->datasetService->create(
                 input: $input,
                 team: $team,
+                savedBy: SavedBy::unknown(),
                 inputSchema: $request->query('input_schema'),
                 inputVersion: $request->query('input_version'),
+                targetGwdmVersion: $this->gwdmVersionContext->targetVersion(),
                 partnerContext: $this->partnerContext->getPartner(),
             );
 

@@ -351,6 +351,55 @@ class DatasetCollabTest extends TestCase
     }
 
     /**
+     * Regression test: a team with no contact point used to leave the
+     * forced custodian's (required, hidden) contactPoint null, so the team's
+     * own form flagged "Summary" as invalid with nothing visible to fix.
+     * The person who created the share link owns the draft, so they become
+     * its contact point.
+     */
+    public function test_public_update_falls_back_to_the_link_creator_when_the_team_has_no_contact_point(): void
+    {
+        [$token, $datasetId, $teamId] = $this->createShareToken();
+        \App\Models\Team::where('id', $teamId)->update(['contact_point' => null]);
+        $creatorEmail = \App\Models\User::find($this->nonAdminUser['id'])->email;
+
+        $submitted = $this->metadata;
+        unset($submitted['metadata']['summary']['dataCustodian']);
+
+        $this->json('PUT', $this->collabUrl($token), ['metadata' => $submitted], ['Accept' => 'application/json'])
+            ->assertStatus(Config::get('statuscodes.STATUS_OK.code'));
+
+        $wrapper = Dataset::find($datasetId)->lastMetadata();
+        foreach (['metadata', 'original_metadata'] as $key) {
+            $this->assertEquals(
+                $creatorEmail,
+                $wrapper[$key]['summary']['dataCustodian']['contactPoint'] ?? null,
+                "{$key}.summary.dataCustodian.contactPoint",
+            );
+        }
+    }
+
+    /**
+     * The creator is only a fallback - a team's own contact point (e.g. a
+     * shared inbox) still takes precedence.
+     */
+    public function test_public_update_keeps_the_team_contact_point_when_the_team_has_one(): void
+    {
+        [$token, $datasetId, $teamId] = $this->createShareToken();
+        $team = \App\Models\Team::where('id', $teamId)->first();
+
+        $submitted = $this->metadata;
+        unset($submitted['metadata']['summary']['dataCustodian']);
+
+        $this->json('PUT', $this->collabUrl($token), ['metadata' => $submitted], ['Accept' => 'application/json'])
+            ->assertStatus(Config::get('statuscodes.STATUS_OK.code'));
+
+        $original = Dataset::find($datasetId)->lastMetadata()['original_metadata'];
+        $this->assertNotNull($team->contact_point);
+        $this->assertEquals($team->contact_point, $original['summary']['dataCustodian']['contactPoint'] ?? null);
+    }
+
+    /**
      * Gives the mocked TRASER schema the backend-owned paths the real
      * HDRUK 4.1.0 / PRUK 1.0.0 / CRUK 1.0.0 schemas all have. Pass
      * $withCustodian = false to model a schema without a data custodian.
