@@ -5,7 +5,7 @@ namespace App\Models;
 use DB;
 use App\Context\PartnerContext;
 use App\Models\Traits\EntityCounter;
-use App\Modules\Concerns\HasModules;
+use App\Modules\Traits\HasModules;
 use App\Observers\DatasetObserver;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Model;

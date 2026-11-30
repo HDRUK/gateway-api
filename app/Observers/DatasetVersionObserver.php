@@ -8,7 +8,7 @@ use App\Jobs\ExtractToolsFromMetadata;
 use App\Jobs\SyncDatasetVariables;
 use App\Models\Dataset;
 use App\Models\DatasetVersion;
-use App\Modules\Concerns\HasModules;
+use App\Modules\Traits\HasModules;
 
 class DatasetVersionObserver
 {

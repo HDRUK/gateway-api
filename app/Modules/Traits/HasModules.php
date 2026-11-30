@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Modules\Concerns;
+namespace App\Modules\Traits;
 
 use App\Modules\ModuleManager;
 use App\Modules\ModuleScope;

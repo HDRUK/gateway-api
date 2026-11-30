@@ -3,7 +3,7 @@
 namespace Tests\Unit\Modules;
 
 use App\Models\Dataset;
-use App\Modules\Concerns\HasModules;
+use App\Modules\Traits\HasModules;
 use App\Modules\Contracts\EnrichmentStore;
 use App\Modules\ModuleManager;
 use App\Modules\ModuleRegistry;
