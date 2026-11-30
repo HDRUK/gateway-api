@@ -38,13 +38,36 @@ class Application extends Model
         'enabled',
     ];
 
+    /**
+     * How stale last_used_at may get before an authenticated call rewrites
+     * it - so a busy integration doesn't write to its row on every request.
+     */
+    public const LAST_USED_RESOLUTION_MINUTES = 5;
+
     protected $casts = [
         'enabled' => 'boolean',
+        'last_used_at' => 'datetime',
     ];
 
     protected $hidden = [
         'client_secret',
     ];
+
+    /**
+     * Record an authenticated API call, at most once per
+     * LAST_USED_RESOLUTION_MINUTES. The staleness check is part of the
+     * UPDATE, so most calls cost a no-op write and no read. It bypasses
+     * Eloquent so usage doesn't move updated_at or fire model events.
+     */
+    public static function recordUsage(int $id): void
+    {
+        static::whereKey($id)
+            ->where(fn ($query) => $query
+                ->whereNull('last_used_at')
+                ->orWhere('last_used_at', '<', now()->subMinutes(self::LAST_USED_RESOLUTION_MINUTES)))
+            ->toBase()
+            ->update(['last_used_at' => now()]);
+    }
 
     public function permissions(): BelongsToMany
     {
