@@ -160,9 +160,9 @@ class TypesenseReindex extends Command
 
         $partners = $class::partners();
         $this->info(($resume ? 'Resuming' : 'Rebuilding') . " '{$collection}'.");
-        $this->line('  Partners: ' . ($partners === [] ? 'all' : implode(', ', $partners)) . ' ({$class::configKey()}.partners).');
+        $this->line('  Partners: ' . ($partners === [] ? 'all' : implode(', ', $partners)) . ' (' . $class::configKey() . '.partners).');
         $this->line(sprintf(
-            '  %d variables per request, %ds timeout per request.',
+            '  %d documents per request, %ds timeout per request.',
             $class::setting('import_batch_size'),
             $class::setting('import_timeout'),
         ));
