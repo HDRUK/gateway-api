@@ -274,9 +274,11 @@ class DatasetVersion extends BaseTypesenseModel
     /** @return BelongsTo<Dataset, $this> */
     public function dataset(): BelongsTo
     {
+        // partner_context is indexed (toSearchableArray); without it, a version
+        // synced on save would be indexed as HDRUK whatever its real context.
         return $this->belongsTo(Dataset::class, 'dataset_id', 'id')
             ->where('status', 'ACTIVE')
-            ->select(['id', 'status', 'is_cohort_discovery', 'team_id']);
+            ->select(['id', 'status', 'is_cohort_discovery', 'team_id', 'partner_context']);
     }
 
     /** @return BelongsTo<User, $this> */
@@ -486,6 +488,8 @@ class DatasetVersion extends BaseTypesenseModel
                 ['name' => 'dataProviderColl',              'type' => 'string[]', 'facet' => true, 'optional' => true],
                 ['name' => 'collectionNames',              'type' => 'string[]', 'facet' => true, 'optional' => true],
                 ['name' => 'dataUseTitles',                'type' => 'string[]', 'facet' => true, 'optional' => true],
+                // Filterable so the ABPI BioBanks page can scope to ABPI records; the
+                // partner scope is ANDed on top, so it can't widen what a caller reads.
                 ['name' => 'partnerContext',                'type' => 'string',   'optional' => true],
                 ['name' => 'startDate',                    'type' => 'int64',    'optional' => true],
                 ['name' => 'endDate',                      'type' => 'int64',    'optional' => true],
@@ -509,6 +513,12 @@ class DatasetVersion extends BaseTypesenseModel
                 ['name' => 'followUpFrequency',            'type' => 'string',   'facet' => true, 'optional' => true],
                 ['name' => 'isLongitudinal',               'type' => 'bool',     'facet' => true, 'optional' => true],
                 ['name' => 'isFamilyBased',                'type' => 'bool',     'facet' => true, 'optional' => true],
+                // ABPI BioBanks filters (cohortBiobank records); empty for every other record.
+                ['name' => 'abpiTherapeuticArea',          'type' => 'string[]', 'facet' => true, 'optional' => true],
+                ['name' => 'abpiSampleType',               'type' => 'string[]', 'facet' => true, 'optional' => true],
+                ['name' => 'abpiDataHeld',                 'type' => 'string[]', 'facet' => true, 'optional' => true],
+                ['name' => 'abpiDataLinkage',              'type' => 'string',   'facet' => true, 'optional' => true],
+                ['name' => 'abpiIndustryAccess',           'type' => 'string',   'facet' => true, 'optional' => true],
             ],
         ];
     }

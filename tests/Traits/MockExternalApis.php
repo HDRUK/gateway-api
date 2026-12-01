@@ -19,6 +19,8 @@ trait MockExternalApis
     private $datasetUpdate = null;
     protected $header = [];
     protected array $traserUntranslatable = [];
+    /** Every translateDataModelType call, in order: payload (decoded) and schemas. */
+    protected array $traserCalls = [];
     protected array $traserValidationErrors = [];
     protected array $traserInvalidSchemas = [];
     protected array $traserSchemaProperties = [];
@@ -1025,6 +1027,13 @@ trait MockExternalApis
                bool $validateOutput = true,
                ?string $subsection = null
            ) {
+               $this->traserCalls[] = [
+                   'payload' => json_decode($dataset, true),
+                   'outputSchema' => $outputSchema,
+                   'outputVersion' => $outputVersion,
+                   'inputSchema' => $inputSchema,
+                   'inputVersion' => $inputVersion,
+               ];
                if (in_array($outputSchema, $this->traserUntranslatable, true)) {
                    return [
                        "traser_message" => "translation failed",
@@ -1055,6 +1064,7 @@ trait MockExternalApis
             'PRUK' => ['1.0.0'],
             'CRUK' => ['1.0.0'],
             'CROCOD' => ['1.0.0'],
+            'ABPI' => ['1.0.0'],
             'GWDM' => ['2.0', '2.1', '2.2', '2.3'],
             'SchemaOrg' => ['default'],
         ]);

@@ -8,4 +8,5 @@ enum Partner: string
     case CRUK = 'CRUK';
     case PRUK = 'PRUK';
     case CROCOD = 'CROCOD';
+    case ABPI = 'ABPI';
 }
