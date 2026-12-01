@@ -37,8 +37,10 @@ return [
             'Paediatrics' => ['paediatric', 'child', 'adolescen'],
             'Rare disease' => ['\brare\b'],
             'Genetics & omics' => ['genetic', 'genomic', '-?omic\b', 'omics', 'microbiome'],
-            'Pan-disease' => ['pan-disease', 'multiple', 'multi-specialty', 'cross-cutting', 'general health', 'systemic'],
-            'Dental & oral health' => ['dent', 'oral health'],
+            // "multiple" and "systemic" also start disease names, which are not pan-disease.
+            'Pan-disease' => ['pan-disease', '\bmultiple\b(?! sclerosis| myeloma)', 'multi-specialty', 'cross-cutting', 'general health', '\bsystemic\b(?! lupus| sclerosis)'],
+            // Anchored: "dent" is inside student, incident, independent.
+            'Dental & oral health' => ['\bdental', '\bdentist', 'oral health'],
             'Ophthalmology' => ['ophthalm'],
         ],
     ],
@@ -67,7 +69,8 @@ return [
             'Linked health records' => ['linked', 'linkage', 'health records?', '\behrs?\b', 'electronic', '\bhes\b', 'primary care', 'hospital', 'registr'],
             'Questionnaires & lifestyle' => ['questionnaire', 'lifestyle', '\bdiet\b', 'smoking', 'alcohol', 'physical activity', 'interview', 'socioeconomic'],
             'Demographics' => ['demographic'],
-            'Cognitive & mental health' => ['cogniti', 'mental', 'psych'],
+            // Anchored: "mental" is inside environmental, experimental.
+            'Cognitive & mental health' => ['cogniti', '\bmental', 'psych'],
             'Physical measurements' => ['anthropometr', 'height', 'weight', 'blood pressure', 'physical measure', 'body composition', '\becg\b'],
             'Imaging' => ['imaging', '\bmri\b', '\bct\b', '\bscans?\b', 'x-ray', 'ultrasound', '\bdexa\b', '\bpet\b'],
             'Genomic & omics' => ['genom', 'genetic', 'genotyp', '\bwgs\b', 'sequencing', '\barray\b', 'omics', 'methylation', '\bgwas\b'],

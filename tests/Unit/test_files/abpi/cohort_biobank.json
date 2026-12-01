@@ -11,7 +11,7 @@
   "summary": {
     "title": "Example Regional Cardiometabolic Biobank",
     "shortTitle": "ERCB",
-    "abstract": "Example Regional Cardiometabolic Biobank is a biobank led by Example University in North West England (~12,000 participants; ~40,000 serum and plasma aliquots). Therapeutic area: Cardiovascular; metabolic. Focus: Type 2 diabetes, coronary heart disease and heart failure. Samples: Serum; plasma; whole blood (DNA).",
+    "abstract": "Example Regional Cardiometabolic Biobank is a cohort or biobank led by Example University in North West England (~12,000 participants; ~40,000 serum and plasma aliquots). Therapeutic area: Cardiovascular; metabolic. Focus: Type 2 diabetes, coronary heart disease and heart failure. Samples: Serum; plasma; whole blood (DNA).",
     "contactPoint": "biobank@example.com",
     "funders": "Example Research Council (core funding, 2015-2030); Example Heart Charity (sample storage and processing).",
     "keywords": "Cardiovascular,metabolic"

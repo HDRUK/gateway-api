@@ -102,4 +102,40 @@ class AbpiFacetClassifierTest extends TestCase
     {
         $this->assertNull(app(AbpiFacetClassifier::class)->categoriesFor([]));
     }
+
+    /**
+     * Patterns match anywhere in the text unless anchored, so a short stem
+     * can match inside an unrelated word.
+     */
+    public function test_dental_is_not_found_inside_other_words(): void
+    {
+        $this->assertSame(
+            ['Respiratory'],
+            $this->classify('therapeuticArea', 'Respiratory health in university students; incident asthma')
+        );
+        $this->assertSame(
+            ['Dental & oral health'],
+            $this->classify('therapeuticArea', 'Dentistry; dental caries')
+        );
+    }
+
+    public function test_named_diseases_are_not_pan_disease(): void
+    {
+        $this->assertNotContains('Pan-disease', $this->classify('therapeuticArea', 'Multiple sclerosis'));
+        $this->assertNotContains('Pan-disease', $this->classify('therapeuticArea', 'Multiple myeloma'));
+        $this->assertNotContains('Pan-disease', $this->classify('therapeuticArea', 'Systemic lupus erythematosus'));
+        $this->assertNotContains('Pan-disease', $this->classify('therapeuticArea', 'Systemic sclerosis'));
+        $this->assertContains('Pan-disease', $this->classify('therapeuticArea', 'Multiple long-term conditions'));
+        $this->assertContains('Pan-disease', $this->classify('therapeuticArea', 'Systemic inflammation across diseases'));
+    }
+
+    public function test_mental_health_is_not_found_inside_other_words(): void
+    {
+        $this->assertSame(['Other'], $this->classify('dataHeld', 'Environmental exposures'));
+        $this->assertNotContains(
+            'Cognitive & mental health',
+            $this->classify('dataHeld', 'Experimental assay results')
+        );
+        $this->assertContains('Cognitive & mental health', $this->classify('dataHeld', 'Mental wellbeing scores'));
+    }
 }
