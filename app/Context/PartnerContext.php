@@ -37,6 +37,7 @@ class PartnerContext
         'CRUK' => 'RenderSchemaCRUK',
         'PRUK' => 'RenderSchemaPRUK',
         'CROCOD' => 'RenderSchemaCROCOD',
+        'ABPI' => 'RenderSchemaABPI',
     ];
 
     /** Gates writing the request's partner context on team dataset update. */

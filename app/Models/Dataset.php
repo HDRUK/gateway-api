@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @property string|null $output_schema_model    set by DatasetService@prepareForShow
  * @property string|null $output_schema_version  set by DatasetService@prepareForShow
  * @property array|null $source_schema           set by DatasetService@prepareForShow
+ * @property array|null $abpi_categories         set by DatasetService@prepareForShow (ABPI filter categories)
  *
  * @OA\Schema(
  *   schema="Dataset",

@@ -765,6 +765,48 @@ class HDRUKTest extends TestCase
         (new HDRUK())->search('asthma', 'datasets', []);
     }
 
+    /**
+     * The ABPI landing page scopes on partnerContext. The caller's filter is
+     * ANDed with the partner scope, so it can narrow results but never read a
+     * context whose flag is off (ABPI is embargoed until RenderSchemaABPI).
+     */
+    public function test_a_partner_context_filter_cannot_escape_the_partner_scope(): void
+    {
+        Feature::deactivate(array_values(PartnerContext::CROSS_CONTEXT_FLAGS));
+
+        $this->mockTypesenseServiceExpectingSearches(fn ($searches) =>
+            ($searches[0]['filter_by'] ?? null) === 'partnerContext:=[`ABPI`] && partnerContext:=`HDRUK`', false);
+
+        (new HDRUK())->search('', 'datasets', [
+            'filters' => ['dataset' => ['partnerContext' => ['ABPI']]],
+        ]);
+    }
+
+    public function test_search_filters_on_abpi_answers(): void
+    {
+        $this->mockTypesenseServiceExpectingSearches(fn ($searches) =>
+            ($searches[0]['filter_by'] ?? null) === 'abpiTherapeuticArea:=[`Oncology`] && abpiIndustryAccess:=[`Yes`,`Uncertain`]');
+
+        (new HDRUK())->search('', 'datasets', [
+            'filters' => ['dataset' => [
+                'abpiTherapeuticArea' => ['Oncology'],
+                'abpiIndustryAccess' => ['Yes', 'Uncertain'],
+            ]],
+        ]);
+    }
+
+    public function test_dataset_facet_and_filter_config_match_the_collection_schema(): void
+    {
+        $fields = collect((new DatasetVersion())->typesenseCollectionSchema()['fields'])->keyBy('name');
+
+        foreach (explode(',', config('typesense.facet_map.datasets')) as $facet) {
+            $this->assertTrue($fields[$facet]['facet'] ?? false, "{$facet} is in facet_map but not a facet field");
+        }
+        foreach (config('typesense.filterable_map.datasets') as $filter) {
+            $this->assertTrue($fields->has($filter), "{$filter} is filterable but not in the schema");
+        }
+    }
+
     public function test_search_via_typesense_ands_the_advanced_clause_with_facet_filters(): void
     {
         $this->mockTypesenseServiceExpectingSearches(fn ($searches) =>

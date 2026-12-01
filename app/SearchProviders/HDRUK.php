@@ -292,11 +292,12 @@ class HDRUK implements SearchProvider
         // Inject the partner context scope. Using $clauses ensures the filter
         // is automatically AND-ed into every downstream query (exclusion,
         // date-range min/max, population buckets) without touching any of that
-        // code — partnerContext is not in facet_map, so it is never stripped
-        // by the multi-select exclusion-query logic.
+        // code. It is keyed apart from any field, like `advanced`: a caller's
+        // own partnerContext filter (the ABPI BioBanks page) sits under the
+        // field's key and must not be overwritten by, or overwrite, the scope.
         $partnerFilter = $this->buildPartnerContextFilter($type);
         if ($partnerFilter !== null) {
-            $clauses['partnerContext'] = $partnerFilter;
+            $clauses['partnerScope'] = $partnerFilter;
         }
 
         return $clauses;

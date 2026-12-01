@@ -1,0 +1,84 @@
+{
+  "id": 1,
+  "pid": "7a2d4c1e-9b3f-4e6a-8c5d-0f1e2a3b4c5d",
+  "version": "1.0.0",
+  "issued": "2026-11-09T00:00:00.000Z",
+  "modified": "2026-11-09T00:00:00.000Z",
+  "identification": {
+    "name": "Example Regional Cardiometabolic Biobank",
+    "acronym": "ERCB",
+    "contactPoints": [
+      "biobank@example.com",
+      "access.team@example.org"
+    ],
+    "participatingInstitutions": "Example University; Example NHS Foundation Trust",
+    "leadOrganisation": "Example University",
+    "geographicLocation": "North West England",
+    "size": "~12,000 participants; ~40,000 serum and plasma aliquots",
+    "followUp": {
+      "answer": "Yes",
+      "detail": "Yes – participants consented to recall for future studies."
+    },
+    "ehrLink": {
+      "answer": "Uncertain",
+      "detail": "Uncertain – public sources mention linkage to hospital records but do not confirm it."
+    },
+    "other": "Recruitment ongoing since 2015."
+  },
+  "fundingAndGovernance": {
+    "fundingSourceType": [
+      "Public",
+      "Charity"
+    ],
+    "currentFunders": "Example Research Council (core funding, 2015-2030); Example Heart Charity (sample storage and processing).",
+    "fundingTimeline": "Funded 2015–2030.",
+    "sampleGovernance": "Example Biobank Steering Committee; HTA-licensed tissue bank."
+  },
+  "diseaseAreaSamplesAndData": {
+    "therapeuticArea": "Cardiovascular; metabolic",
+    "therapeuticAreaFocus": "Type 2 diabetes, coronary heart disease and heart failure.",
+    "sampleTypes": "Serum; plasma; whole blood (DNA)",
+    "clinicalDataTypes": "Baseline questionnaire; anthropometry; blood biochemistry"
+  },
+  "consentAndAccess": {
+    "consentModel": "Broad consent for future health research. [Inferred: from participant information sheet]",
+    "accessModel": "Application to the access committee; cost-recovery charges apply.",
+    "industryAccessibility": {
+      "answer": "Yes",
+      "detail": "Yes – commercial applicants accepted through the standard access route."
+    },
+    "dataLinkage": {
+      "answer": "No",
+      "detail": "No"
+    }
+  },
+  "notes": "Fictional record for schema illustration only.",
+  "links": [
+    {
+      "title": "Biobank website",
+      "url": "https://biobank.example.com/"
+    },
+    {
+      "title": "https://directory.example.org/biobank/ercb",
+      "url": "https://directory.example.org/biobank/ercb"
+    }
+  ],
+  "missingValues": [
+    {
+      "field": "diseaseAreaSamplesAndData.supplementaryData",
+      "reason": "not provided"
+    },
+    {
+      "field": "diseaseAreaSamplesAndData.other",
+      "reason": "not applicable"
+    },
+    {
+      "field": "consentAndAccess.dataLinkageTypes",
+      "reason": "not applicable"
+    },
+    {
+      "field": "consentAndAccess.other",
+      "reason": "not applicable"
+    }
+  ]
+}

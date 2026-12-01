@@ -15,7 +15,8 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class SearchExportController extends Controller
 {
-    private const EXPORT_LIMIT = 100;
+    // Typesense's per_page maximum, so one page holds the whole export.
+    private const EXPORT_LIMIT = 250;
 
     public function export(SearchExport $request, string $type): BinaryFileResponse
     {

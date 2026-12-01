@@ -19,7 +19,8 @@ class SearchExportTest extends TestCase
         setUp as commonSetUp;
     }
 
-    private const EXPORT_LIMIT = 100;
+    // Typesense's per_page maximum; the ABPI BioBanks page exports 144 rows.
+    private const EXPORT_LIMIT = 250;
 
     public function setUp(): void
     {
@@ -85,7 +86,7 @@ class SearchExportTest extends TestCase
         $this->assertSame(['Asthma outcomes study'], array_column(array_slice($rows, 1), 0));
     }
 
-    public function test_exports_at_most_the_first_hundred_tools(): void
+    public function test_exports_at_most_the_first_250_tools(): void
     {
         $tools = Tool::factory()->count(self::EXPORT_LIMIT + 1)->create();
         $this->indexDocuments(

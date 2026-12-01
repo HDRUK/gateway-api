@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Services\Abpi\AbpiFacetClassifier;
 use App\Context\GwdmVersionContext;
 use App\Enums\DatasetOrigin;
 use App\Enums\Partner;
@@ -216,6 +217,12 @@ class DatasetService
             }
 
             $dataset->setRelation('versions', collect([$withLinks]));
+
+            // The ABPI filter categories, for the dataset page to show as chips.
+            $abpi = data_get($envelope, 'metadata.abpi');
+            $dataset->abpi_categories = is_array($abpi)
+                ? app(AbpiFacetClassifier::class)->categoriesFor($abpi)
+                : null;
         }
 
         $dataset->source_schema = $withLinks
@@ -312,6 +319,9 @@ class DatasetService
     /**
      * Create a new dataset, translating metadata via MMC/TRASER.
      *
+     * $extra is merged into the TRASER `extra` input, for maps that take more
+     * than the defaults (e.g. ABPI's linkedDatasets).
+     *
      * Returns ['translated' => true,  'dataset_id' => int, 'version_id' => int]
      *      or ['translated' => false, 'response'   => array] on translation failure.
      */
@@ -323,17 +333,18 @@ class DatasetService
         ?string $inputVersion,
         string $targetGwdmVersion,
         string $partnerContext = 'HDRUK',
+        array $extra = [],
     ): array {
         $input['metadata'] = $this->extractMetadata($input['metadata']);
 
         $payload = $input['metadata'];
-        $payload['extra'] = [
+        $payload['extra'] = array_merge([
             'id' => 'placeholder',
             'pid' => 'placeholder',
             'datasetType' => 'Health and disease',
             'publisherId' => $team->pid,
             'publisherName' => $team->name,
-        ];
+        ], $extra);
 
         $isDraft = $input['status'] === Dataset::STATUS_DRAFT;
         $traserResponse = MMC::translateDataModelType(

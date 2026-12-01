@@ -165,6 +165,13 @@ class DatasetHydrator
 
         $accessServiceCategory = $metadata['accessibility']['access']['accessServiceCategory'] ?? null;
 
+        // The two facts an ABPI BioBanks result card shows. Always present
+        // (null for non-ABPI records) so the payload shape doesn't vary by partner.
+        $abpi = isset($metadata['abpi']) ? [
+            'size' => Arr::get($metadata, 'abpi.identification.size'),
+            'sampleTypes' => Arr::get($metadata, 'abpi.diseaseAreaSamplesAndData.sampleTypes'),
+        ] : null;
+
         $minimumKeys = ['summary', 'provenance', 'accessibility'];
         foreach (array_keys($metadata) as $key) {
             if (!in_array($key, $minimumKeys)) {
@@ -175,6 +182,7 @@ class DatasetHydrator
         $metadata['additional']['containsBioSamples'] = $containsBioSamples;
         $metadata['accessibility']['access']['accessServiceCategory'] = $accessServiceCategory;
         $metadata['additional']['hasTechnicalMetadata'] = $hasTechnicalMetadata;
+        $metadata['additional']['abpi'] = $abpi;
 
         return $metadata;
     }
