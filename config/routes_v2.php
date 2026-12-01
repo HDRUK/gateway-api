@@ -344,6 +344,15 @@ return [
         'constraint' => [],
     ],
     [
+        'name' => 'datasets_compare_variables.post',
+        'method' => 'post',
+        'path' => '/datasets/compare/variables',
+        'methodController' => 'DatasetComparisonController@variables',
+        'namespaceController' => 'App\\Http\\Controllers\\Api\\V2',
+        'middleware' => [],
+        'constraint' => [],
+    ],
+    [
         'name' => 'datasets',
         'method' => 'get',
         'path' => '/datasets',

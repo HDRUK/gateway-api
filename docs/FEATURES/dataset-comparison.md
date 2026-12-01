@@ -10,6 +10,9 @@ Variables are compared separately, by concept, with `POST /api/v2/search/variabl
 (`dataset_ids` plus `terms`). The two are independent; this endpoint leaves
 `structuralMetadata` out of its response.
 
+The datasets' variables can also be linked to each other, with no concept to
+type in: see [Variable matching](variable-matching.md).
+
 ```sh
 curl -X POST localhost:8000/api/v2/datasets/compare \
   -H 'Content-Type: application/json' -H 'x-partner-context: PRUK' \

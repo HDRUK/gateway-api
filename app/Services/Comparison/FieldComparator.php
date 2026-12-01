@@ -78,6 +78,18 @@ class FieldComparator
         return $norm > 0 ? array_sum(array_map(fn ($word, $count) => $count * ($right[$word] ?? 0), array_keys($left), $left)) / $norm : null;
     }
 
+    /**
+     * The distinct words cosine similarity would count: lower case, no
+     * punctuation, no stop words. For callers that need to know which texts
+     * can share a word before scoring them.
+     *
+     * @return string[]
+     */
+    public function words(string $text): array
+    {
+        return array_keys($this->wordCounts($text));
+    }
+
     /** @return array<string, int> */
     private function wordCounts(string $text): array
     {
