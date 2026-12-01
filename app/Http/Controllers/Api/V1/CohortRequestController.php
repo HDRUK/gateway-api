@@ -764,7 +764,10 @@ class CohortRequestController extends Controller
                     CohortRequestHasPermission::where('cohort_request_id', $id)->delete();
                     break;
                 case 'APPROVED':
-                    CohortRequestHasPermission::where('cohort_request_id', $id)->delete();
+                    $systemAdminPermissionIds = Permission::where('name', 'SYSTEM_ADMIN')->pluck('id');
+                    CohortRequestHasPermission::where('cohort_request_id', $id)
+                        ->whereNotIn('permission_id', $systemAdminPermissionIds)
+                        ->delete();
                     $permissions = Permission::where([
                         'application' => 'cohort',
                         'name' => 'GENERAL_ACCESS',
