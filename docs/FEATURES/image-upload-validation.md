@@ -26,6 +26,6 @@ gateway-web checks the same minimum before uploading, in `src/utils/imageValidat
 
 ## History
 
-Before GAT-8666 the minimum was 600×300, and images narrower than 2:1 got a warning (`UPLOAD_IMAGE_ASPECT_RATIO`, now removed).
+Before GAT-9964 the minimum was 600×300, and images narrower than 2:1 got a warning (`UPLOAD_IMAGE_ASPECT_RATIO`, now removed).
 
 Tests: `tests/Feature/UploadTest.php` (`team_logo` and `collection_image` cases).
