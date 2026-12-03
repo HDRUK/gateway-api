@@ -7,7 +7,7 @@ use App\Models\Dataset;
 use App\Models\DatasetVersion;
 use App\Models\Team;
 use App\Models\User;
-use App\Services\Abpi\AbpiSurveyConverter;
+use App\Partners\Abpi\AbpiSurveyConverter;
 use App\Services\DatasetService;
 use App\Services\Gwdm\SavedBy;
 use Illuminate\Console\Command;

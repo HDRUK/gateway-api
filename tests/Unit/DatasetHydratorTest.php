@@ -244,10 +244,13 @@ class DatasetHydratorTest extends TestCase
         $metadata = (new DatasetHydrator())->hydrate([$this->makeHit((string) $dataset->id)], 'mini')[0]['metadata'];
 
         $this->assertSame([
-            'size' => '~12,000 participants; ~40,000 serum and plasma aliquots',
-            'sampleTypes' => 'Serum; plasma; whole blood (DNA)',
-            'alsoOnGateway' => [],
-        ], $metadata['additional']['abpi']);
+            'context' => 'ABPI',
+            'facts' => [
+                'size' => '~12,000 participants; ~40,000 serum and plasma aliquots',
+                'sampleTypes' => 'Serum; plasma; whole blood (DNA)',
+                'alsoOnGateway' => [],
+            ],
+        ], $metadata['additional']['partner']);
         $this->assertArrayNotHasKey('abpi', $metadata);
     }
 
@@ -283,18 +286,29 @@ class DatasetHydratorTest extends TestCase
 
         $this->assertSame(
             [['id' => $linked->id, 'title' => 'Example Linked Dataset']],
-            $metadata['additional']['abpi']['alsoOnGateway'],
+            $metadata['additional']['partner']['facts']['alsoOnGateway'],
         );
     }
 
-    public function test_mini_view_has_the_same_shape_for_records_without_abpi(): void
+    public function test_mini_view_has_the_same_shape_for_records_without_partner_facts(): void
     {
         [$dataset] = $this->createDatasetWithSnapshotVersion('Plain Dataset');
 
         $metadata = (new DatasetHydrator())->hydrate([$this->makeHit((string) $dataset->id)], 'mini')[0]['metadata'];
 
-        $this->assertArrayHasKey('abpi', $metadata['additional']);
-        $this->assertNull($metadata['additional']['abpi']);
+        $this->assertArrayHasKey('partner', $metadata['additional']);
+        $this->assertNull($metadata['additional']['partner']);
+        $this->assertArrayNotHasKey('abpi', $metadata['additional']);
+    }
+
+    public function test_mini_view_has_no_partner_facts_for_a_partner_without_an_extension(): void
+    {
+        [$dataset] = $this->createDatasetWithSnapshotVersion('Partner Dataset');
+        $dataset->update(['partner_context' => 'CRUK']);
+
+        $metadata = (new DatasetHydrator())->hydrate([$this->makeHit((string) $dataset->id)], 'mini')[0]['metadata'];
+
+        $this->assertNull($metadata['additional']['partner']);
     }
 
     // -------------------------------------------------------------------------

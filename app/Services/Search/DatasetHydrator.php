@@ -5,6 +5,7 @@ namespace App\Services\Search;
 use App\Models\Dataset;
 use App\Models\DataAccessTemplate;
 use App\Models\Team;
+use App\Partners\PartnerExtensions;
 use App\Services\DatasetService;
 use App\Services\Gwdm\GwdmHandlerFactory;
 use Illuminate\Support\Arr;
@@ -12,8 +13,8 @@ use Config;
 
 class DatasetHydrator
 {
-    /** @var array<string, int> active dataset ids by pid, for ABPI links */
-    private array $linkedIdsByPid = [];
+    /** @var array<string, int> active dataset ids by pid, for partner card facts */
+    private array $referencedIdsByPid = [];
 
     public function hydrate(array $hits, string $viewType = 'full'): array
     {
@@ -42,7 +43,8 @@ class DatasetHydrator
         // whose metadata column is empty, get reconstructed from the snapshot).
         $metadataByDatasetId = [];
         $pidsToResolve = [];
-        $linkedPids = [];
+        $referencedPids = [];
+        $extensions = app(PartnerExtensions::class);
         foreach ($models as $model) {
             $latestVersion = $model->latestMetadata;
             if (!$latestVersion) {
@@ -68,12 +70,9 @@ class DatasetHydrator
                 $pidsToResolve[] = $gatewayId;
             }
 
-            if (isset($metadata['abpi'])) {
-                foreach (Arr::get($metadata, 'linkage.datasetLinkage.linkedDatasets') ?? [] as $link) {
-                    if (!empty($link['pid'])) {
-                        $linkedPids[] = $link['pid'];
-                    }
-                }
+            $extension = $extensions->for($model->partner_context);
+            if ($extension) {
+                array_push($referencedPids, ...$extension->referencedDatasetPids($metadata));
             }
         }
 
@@ -81,9 +80,10 @@ class DatasetHydrator
             ? Team::whereIn('pid', array_unique($pidsToResolve))->get()->keyBy('pid')
             : collect();
 
-        // The active Gateway datasets ABPI entries link to, by pid.
-        $this->linkedIdsByPid = !empty($linkedPids)
-            ? Dataset::whereIn('pid', array_unique($linkedPids))
+        // The active Gateway datasets partner records refer to, by pid, in one
+        // query for every result.
+        $this->referencedIdsByPid = !empty($referencedPids)
+            ? Dataset::whereIn('pid', array_unique($referencedPids))
                 ->where('status', Dataset::STATUS_ACTIVE)
                 ->pluck('id', 'pid')
                 ->all()
@@ -127,7 +127,7 @@ class DatasetHydrator
             $hits[$i]['_source']['updated_at'] = $model->updated_at;
 
             $hits[$i]['metadata'] = strtolower($viewType) === 'mini'
-                ? $this->trimPayload($metadata, $latestVersion->gwdm_version)
+                ? $this->trimPayload($metadata, $latestVersion->gwdm_version, $model->partner_context)
                 : $metadata;
 
             if (!$model->team) {
@@ -177,7 +177,7 @@ class DatasetHydrator
         return Config::get('partners.names.' . $partnerContext);
     }
 
-    private function trimPayload(array $metadata, ?string $gwdmVersion = null): array
+    private function trimPayload(array $metadata, ?string $gwdmVersion = null, ?string $partnerContext = null): array
     {
         $materialTypes = $this->getMaterialTypes($metadata, $gwdmVersion);
         $containsBioSamples = !empty($materialTypes);
@@ -185,15 +185,13 @@ class DatasetHydrator
 
         $accessServiceCategory = $metadata['accessibility']['access']['accessServiceCategory'] ?? null;
 
-        // The facts an ABPI BioBanks result card shows. Always present (null
-        // for non-ABPI records) so the payload shape doesn't vary by partner.
-        // alsoOnGateway links by id, not the stored url, which carries the
-        // host of the site that imported it.
-        $abpi = isset($metadata['abpi']) ? [
-            'size' => Arr::get($metadata, 'abpi.identification.size'),
-            'sampleTypes' => Arr::get($metadata, 'abpi.diseaseAreaSamplesAndData.sampleTypes'),
-            'alsoOnGateway' => $this->alsoOnGateway($metadata),
-        ] : null;
+        // The facts the record's partner shows on its result card. Always
+        // present (null when there are none) so the payload shape doesn't
+        // vary by partner. Read before the metadata is trimmed below.
+        $facts = app(PartnerExtensions::class)
+            ->for($partnerContext)
+            ?->cardFacts($metadata, $this->referencedIdsByPid);
+        $partner = $facts !== null ? ['context' => $partnerContext, 'facts' => $facts] : null;
 
         $minimumKeys = ['summary', 'provenance', 'accessibility'];
         foreach (array_keys($metadata) as $key) {
@@ -205,25 +203,9 @@ class DatasetHydrator
         $metadata['additional']['containsBioSamples'] = $containsBioSamples;
         $metadata['accessibility']['access']['accessServiceCategory'] = $accessServiceCategory;
         $metadata['additional']['hasTechnicalMetadata'] = $hasTechnicalMetadata;
-        $metadata['additional']['abpi'] = $abpi;
+        $metadata['additional']['partner'] = $partner;
 
         return $metadata;
-    }
-
-    /**
-     * @return array<int, array{id: int, title: string|null}>
-     */
-    private function alsoOnGateway(array $metadata): array
-    {
-        $links = [];
-        foreach (Arr::get($metadata, 'linkage.datasetLinkage.linkedDatasets') ?? [] as $link) {
-            $id = $this->linkedIdsByPid[$link['pid'] ?? ''] ?? null;
-            if ($id !== null) {
-                $links[] = ['id' => (int) $id, 'title' => $link['title'] ?? null];
-            }
-        }
-
-        return $links;
     }
 
     private function getMaterialTypes(array $metadata, ?string $gwdmVersion = null): ?array

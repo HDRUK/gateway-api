@@ -7,6 +7,7 @@ use App\Context\PartnerContext;
 use App\Contracts\SearchProvider;
 use App\Jobs\LogSearchAnalytics;
 use App\Jobs\SearchAnalyticsData;
+use App\Partners\PartnerExtensions;
 use App\Services\Search\AdvancedQueryCompiler;
 use App\Services\Search\CollectionHydrator;
 use App\Services\Search\DataCustodianHydrator;
@@ -171,6 +172,28 @@ class HDRUK implements SearchProvider
         return array_values($this->hydrate($this->mapHitsToElastic($result['hits'] ?? [], $type), $type));
     }
 
+    /**
+     * A type's facet fields: those in config/typesense.php, and for datasets
+     * every partner extension's own.
+     *
+     * @return string[]
+     */
+    public static function facetFields(string $type): array
+    {
+        return array_values(array_unique([
+            ...array_filter(explode(',', config("typesense.facet_map.{$type}", ''))),
+            ...self::partnerFacetFields($type),
+        ]));
+    }
+
+    /**
+     * @return string[]
+     */
+    private static function partnerFacetFields(string $type): array
+    {
+        return $type === 'datasets' ? app(PartnerExtensions::class)->facetFields() : [];
+    }
+
     public function similarDatasets(int $datasetId, int $limit): array
     {
         $modelClass = self::TYPESENSE_MODEL_MAP['datasets'];
@@ -333,7 +356,7 @@ class HDRUK implements SearchProvider
             'page'     => (int) ($params['page'] ?? 1),
         ]);
 
-        $facetFields = array_values(array_filter(explode(',', config("typesense.facet_map.{$type}", ''))));
+        $facetFields = self::facetFields($type);
         if (!empty($facetFields)) {
             $searchParams = array_merge($searchParams, TypesenseService::facetParams($facetFields));
         }
@@ -600,7 +623,10 @@ class HDRUK implements SearchProvider
      */
     private function buildFilterClauses(string $type, array $params): array
     {
-        $fields      = config("typesense.filterable_map.{$type}", []);
+        $fields      = [
+            ...config("typesense.filterable_map.{$type}", []),
+            ...self::partnerFacetFields($type),
+        ];
         $filterType  = self::FILTER_TYPE_MAP[$type]['type'] ?? $type;
         $typeFilters = $params['filters'][$filterType] ?? [];
         $clauses     = [];

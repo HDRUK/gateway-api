@@ -11,6 +11,7 @@ use App\Http\Resources\Api\V1\CancerTypeFilterResource;
 use App\Http\Resources\Api\V1\CancerTypeFilterIndexResource;
 use App\Services\CrukAuthService;
 use App\Http\Resources\Api\V1\AuthResource;
+use App\Partners\Abpi\AbpiExtension;
 
 /**
  * Partner context configuration.
@@ -56,6 +57,19 @@ return [
     | controlled by the RenderSchemaCRUK / RenderSchemaPRUK / RenderSchemaCROCOD /
     | RenderSchemaABPI feature flags, not by config. See PartnerContext::CROSS_CONTEXT_FLAGS.
     */
+
+    /*
+    |--------------------------------------------------------------------------
+    | Partner extensions
+    |--------------------------------------------------------------------------
+    | What a partner adds to core dataset behaviour - search fields, result
+    | card facts, dataset page extras - keyed by the record's partner context.
+    | Core code finds them through App\Partners\PartnerExtensions and never
+    | names a partner. See App\Partners\PartnerExtension.
+    */
+    'extensions' => [
+        'ABPI' => AbpiExtension::class,
+    ],
 
     /*
     |--------------------------------------------------------------------------

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\DatasetOrigin;
 use App\Models\Base\BaseTypesenseModel;
 use App\Observers\DatasetVersionObserver;
+use App\Partners\PartnerExtensions;
 use App\Services\DatasetService;
 use App\Services\Gwdm\GwdmHandlerFactory;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
@@ -401,9 +402,14 @@ class DatasetVersion extends BaseTypesenseModel
             ->resolve($envelope['gwdmVersion'] ?? $this->gwdm_version ?? '2.0')
             ->toSearchableFields($envelope);
 
+        // The record's partner's own fields, if its partner has an extension.
+        $partnerFields = app(PartnerExtensions::class)
+            ->for($this->dataset?->partner_context)
+            ?->searchValues($envelope) ?? [];
+
         // Only DB columns and Eloquent relationships (not visible to the handler,
         // which sees only the envelope) are merged in here.
-        return array_merge($fields, [
+        return array_merge($fields, $partnerFields, [
             'id'                 => (string) $this->id,
             'dataset_id'         => (string) $this->dataset_id,
             'title'              => $this->title ?? '',
@@ -488,7 +494,7 @@ class DatasetVersion extends BaseTypesenseModel
                 ['name' => 'dataProviderColl',              'type' => 'string[]', 'facet' => true, 'optional' => true],
                 ['name' => 'collectionNames',              'type' => 'string[]', 'facet' => true, 'optional' => true],
                 ['name' => 'dataUseTitles',                'type' => 'string[]', 'facet' => true, 'optional' => true],
-                // Filterable so the ABPI BioBanks page can scope to ABPI records; the
+                // Filterable so a partner's own page can scope to its records; the
                 // partner scope is ANDed on top, so it can't widen what a caller reads.
                 ['name' => 'partnerContext',                'type' => 'string',   'optional' => true],
                 ['name' => 'startDate',                    'type' => 'int64',    'optional' => true],
@@ -513,12 +519,9 @@ class DatasetVersion extends BaseTypesenseModel
                 ['name' => 'followUpFrequency',            'type' => 'string',   'facet' => true, 'optional' => true],
                 ['name' => 'isLongitudinal',               'type' => 'bool',     'facet' => true, 'optional' => true],
                 ['name' => 'isFamilyBased',                'type' => 'bool',     'facet' => true, 'optional' => true],
-                // ABPI BioBanks filters (cohortBiobank records); empty for every other record.
-                ['name' => 'abpiTherapeuticArea',          'type' => 'string[]', 'facet' => true, 'optional' => true],
-                ['name' => 'abpiSampleType',               'type' => 'string[]', 'facet' => true, 'optional' => true],
-                ['name' => 'abpiDataHeld',                 'type' => 'string[]', 'facet' => true, 'optional' => true],
-                ['name' => 'abpiDataLinkage',              'type' => 'string',   'facet' => true, 'optional' => true],
-                ['name' => 'abpiIndustryAccess',           'type' => 'string',   'facet' => true, 'optional' => true],
+                // Each partner extension's own fields (App\Partners); empty for
+                // records from other partners.
+                ...app(PartnerExtensions::class)->searchFields(),
             ],
         ];
     }
