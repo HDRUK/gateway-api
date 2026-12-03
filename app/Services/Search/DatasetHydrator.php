@@ -12,6 +12,9 @@ use Config;
 
 class DatasetHydrator
 {
+    /** @var array<string, int> active dataset ids by pid, for ABPI links */
+    private array $linkedIdsByPid = [];
+
     public function hydrate(array $hits, string $viewType = 'full'): array
     {
         $matchedIds = array_map(fn ($h) => (int)$h['_id'], $hits);
@@ -39,6 +42,7 @@ class DatasetHydrator
         // whose metadata column is empty, get reconstructed from the snapshot).
         $metadataByDatasetId = [];
         $pidsToResolve = [];
+        $linkedPids = [];
         foreach ($models as $model) {
             $latestVersion = $model->latestMetadata;
             if (!$latestVersion) {
@@ -63,11 +67,27 @@ class DatasetHydrator
             if ($gatewayId && str_contains((string)$gatewayId, '-')) {
                 $pidsToResolve[] = $gatewayId;
             }
+
+            if (isset($metadata['abpi'])) {
+                foreach (Arr::get($metadata, 'linkage.datasetLinkage.linkedDatasets') ?? [] as $link) {
+                    if (!empty($link['pid'])) {
+                        $linkedPids[] = $link['pid'];
+                    }
+                }
+            }
         }
 
         $teamsByPid = !empty($pidsToResolve)
             ? Team::whereIn('pid', array_unique($pidsToResolve))->get()->keyBy('pid')
             : collect();
+
+        // The active Gateway datasets ABPI entries link to, by pid.
+        $this->linkedIdsByPid = !empty($linkedPids)
+            ? Dataset::whereIn('pid', array_unique($linkedPids))
+                ->where('status', Dataset::STATUS_ACTIVE)
+                ->pluck('id', 'pid')
+                ->all()
+            : [];
 
         // Hydrate hits in O(1) per result using keyed collections
         foreach ($hits as $i => $hit) {
@@ -165,11 +185,14 @@ class DatasetHydrator
 
         $accessServiceCategory = $metadata['accessibility']['access']['accessServiceCategory'] ?? null;
 
-        // The two facts an ABPI BioBanks result card shows. Always present
-        // (null for non-ABPI records) so the payload shape doesn't vary by partner.
+        // The facts an ABPI BioBanks result card shows. Always present (null
+        // for non-ABPI records) so the payload shape doesn't vary by partner.
+        // alsoOnGateway links by id, not the stored url, which carries the
+        // host of the site that imported it.
         $abpi = isset($metadata['abpi']) ? [
             'size' => Arr::get($metadata, 'abpi.identification.size'),
             'sampleTypes' => Arr::get($metadata, 'abpi.diseaseAreaSamplesAndData.sampleTypes'),
+            'alsoOnGateway' => $this->alsoOnGateway($metadata),
         ] : null;
 
         $minimumKeys = ['summary', 'provenance', 'accessibility'];
@@ -185,6 +208,22 @@ class DatasetHydrator
         $metadata['additional']['abpi'] = $abpi;
 
         return $metadata;
+    }
+
+    /**
+     * @return array<int, array{id: int, title: string|null}>
+     */
+    private function alsoOnGateway(array $metadata): array
+    {
+        $links = [];
+        foreach (Arr::get($metadata, 'linkage.datasetLinkage.linkedDatasets') ?? [] as $link) {
+            $id = $this->linkedIdsByPid[$link['pid'] ?? ''] ?? null;
+            if ($id !== null) {
+                $links[] = ['id' => (int) $id, 'title' => $link['title'] ?? null];
+            }
+        }
+
+        return $links;
     }
 
     private function getMaterialTypes(array $metadata, ?string $gwdmVersion = null): ?array
