@@ -139,6 +139,32 @@ class DatasetShareTokenTest extends TestCase
     }
 
     /**
+     * Regression test: when the team has no contact point, the skeleton
+     * draft's custodian contactPoint (required, hidden on the form) falls
+     * back to the user creating the link rather than being left null.
+     */
+    public function test_created_draft_falls_back_to_the_link_creator_when_the_team_has_no_contact_point(): void
+    {
+        $notificationId = $this->createNotification();
+        $teamId = $this->createTeam([$this->nonAdminUser['id']], [$notificationId]);
+        \App\Models\Team::where('id', $teamId)->update(['contact_point' => null]);
+        $creatorEmail = \App\Models\User::find($this->nonAdminUser['id'])->email;
+
+        $create = $this->json('POST', $this->shareTokensUrl($teamId), [], $this->headerNonAdmin);
+        $create->assertStatus(201);
+        $datasetId = $create->decodeResponseJson()['data']['dataset_id'];
+
+        $wrapper = Dataset::where('id', $datasetId)->first()->lastMetadata();
+        foreach (['metadata', 'original_metadata'] as $key) {
+            $this->assertEquals(
+                $creatorEmail,
+                $wrapper[$key]['summary']['dataCustodian']['contactPoint'] ?? null,
+                "{$key}.summary.dataCustodian.contactPoint",
+            );
+        }
+    }
+
+    /**
      * A user with no role on the team cannot mint a share token for it.
      */
     public function test_non_team_member_cannot_create_share_token(): void

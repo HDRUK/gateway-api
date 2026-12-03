@@ -6,16 +6,22 @@ use Config;
 use Auditor;
 use Exception;
 use App\Models\Dataset;
+use App\Models\DatasetVersion;
+use App\Models\TeamHasUser;
+use App\Models\User;
 use App\Models\Team;
+use App\Models\Application;
 use App\Context\GwdmVersionContext;
 use App\Context\PartnerContext;
 use App\Enums\Partner;
+use App\Enums\DatasetOrigin;
 use Laravel\Pennant\Feature;
 use Illuminate\Support\Arr;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Http\JsonResponse;
 use App\Services\DatasetService;
+use App\Services\Gwdm\SavedBy;
 use App\Exceptions\DatasetNotPublishableException;
 use App\Http\Controllers\Controller;
 use App\Http\Traits\CheckAccess;
@@ -53,8 +59,7 @@ class DatasetController extends Controller
         $input = $this->isSuperAdmin($jwtUser)
             ? $request->validated()
             : Arr::except($request->validated(), 'is_cohort_discovery');
-        [$accessorUserId, , $createOrigin] = $this->getAccessorUserAndTeam($request);
-        $userId = isset($jwtUser['id']) ? (int) $jwtUser['id'] : $accessorUserId;
+        [$userId, $origin] = $this->savedBy($request);
         $team = Team::find($teamId);
 
         if (!$team) {
@@ -84,9 +89,10 @@ class DatasetController extends Controller
                     ...$input,
                     'user_id' => $userId,
                     'team_id' => $team->id,
-                    'create_origin' => $createOrigin,
+                    'create_origin' => $origin->value,
                 ],
                 team: $team,
+                savedBy: SavedBy::person($userId, $origin),
                 inputSchema: $request->query('input_schema'),
                 inputVersion: $request->query('input_version'),
                 targetGwdmVersion: $this->gwdmVersionContext->targetVersion(),
@@ -137,7 +143,7 @@ class DatasetController extends Controller
         $input = $this->isSuperAdmin($jwtUser)
             ? $request->all()
             : $request->except('is_cohort_discovery');
-        [$userId, , $createOrigin] = $this->getAccessorUserAndTeam($request);
+        [$userId, $origin] = $this->savedBy($request);
         $dataset = Dataset::find($id);
 
         if (!$dataset) {
@@ -162,7 +168,7 @@ class DatasetController extends Controller
                 dataset: $dataset,
                 input: $input,
                 userId: $userId,
-                createOrigin: $createOrigin,
+                origin: $origin,
                 partnerContext: $requestedPartner,
                 targetGwdmVersion: $this->gwdmVersionContext->targetVersion(),
                 validateInput: $request->boolean('validate_input', true),
@@ -170,7 +176,7 @@ class DatasetController extends Controller
             );
 
             Auditor::log([
-                'user_id'     => isset($jwtUser['id']) ? (int) $jwtUser['id'] : $userId,
+                'user_id'     => $userId,
                 'team_id'     => $dataset->team_id,
                 'action_type' => 'UPDATE',
                 'action_name' => class_basename($this) . '@' . __FUNCTION__,
@@ -245,7 +251,13 @@ class DatasetController extends Controller
                 return response()->json(['message' => 'Dataset not found'], 404);
             }
 
-            $versions = $this->datasetService->listPublishedVersions($dataset);
+            $showSaver = $this->isTeamMember(auth('jwt')->user(), $dataset);
+            $versions = $this->datasetService->listPublishedVersions($dataset)
+                ->map(fn (DatasetVersion $version) => [
+                    ...$version->attributesToArray(),
+                    'origin' => $version->origin?->value,
+                    ...($showSaver ? ['saved_by' => $version->savedByUser?->only(['id', 'name'])] : []),
+                ]);
 
             Auditor::log([
                 'action_type' => 'GET',
@@ -309,5 +321,29 @@ class DatasetController extends Controller
             ]);
             throw new Exception($e->getMessage());
         }
+    }
+
+    private function isTeamMember(?User $user, Dataset $dataset): bool
+    {
+        return $user !== null
+            && TeamHasUser::where(['team_id' => $dataset->team_id, 'user_id' => $user->id])->exists();
+    }
+
+    /**
+     * @return array{int, DatasetOrigin}
+     */
+    private function savedBy(Request $request): array
+    {
+        $jwtUser = $request->jwtUser();
+
+        if (isset($jwtUser['id'])) {
+            return [(int) $jwtUser['id'], DatasetOrigin::MANUAL];
+        }
+
+        $application = Application::where('app_id', $request->header('x-application-id'))
+            ->where('client_id', $request->header('x-client-id'))
+            ->firstOrFail();
+
+        return [(int) $application->user_id, DatasetOrigin::API];
     }
 }

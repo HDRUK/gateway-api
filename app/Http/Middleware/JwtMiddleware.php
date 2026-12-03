@@ -89,6 +89,9 @@ class JwtMiddleware
                 throw new UnauthorizedException('The credentials provided are invalid');
             }
 
+            # Only verified credentials count as use - anyone can send an app id.
+            Application::recordUsage($app->id);
+
             # Pass on the application's PK, not the public app_id.
             # Every consumer of this looks the application back up by `id`,
             # and app_id is a 40-character random string. When casting that to

@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Dataset;
+use App\Services\Gwdm\SavedBy;
+use App\Enums\DatasetOrigin;
 use App\Models\DatasetVersion;
 use App\Models\Team;
 use App\Models\User;
@@ -49,6 +51,7 @@ class DatasetServiceCreateTest extends TestCase
                 'create_origin' => Dataset::ORIGIN_MANUAL,
             ],
             team: $team,
+            savedBy: SavedBy::person($user->id, DatasetOrigin::MANUAL),
             inputSchema: null,
             inputVersion: null,
             targetGwdmVersion: '2.1',
@@ -58,6 +61,33 @@ class DatasetServiceCreateTest extends TestCase
             '2.1',
             DatasetVersion::where('dataset_id', $created['dataset_id'])->where('version', 1)->firstOrFail()->gwdm_version,
         );
+    }
+
+    public function test_a_caller_can_pass_extra_translation_input_to_traser(): void
+    {
+        $team = Team::first();
+        $user = User::first();
+        $linked = [['pid' => 'a1b2c3d4-0000-4000-8000-000000000001', 'title' => 'Example Biobank']];
+
+        app(DatasetService::class)->create(
+            input: [
+                'metadata' => $this->getMetadataV2p0(),
+                'status' => Dataset::STATUS_ACTIVE,
+                'user_id' => $user->id,
+                'team_id' => $team->id,
+                'create_origin' => Dataset::ORIGIN_MANUAL,
+            ],
+            team: $team,
+            savedBy: SavedBy::person($user->id, DatasetOrigin::MANUAL),
+            inputSchema: null,
+            inputVersion: null,
+            targetGwdmVersion: '2.0',
+            extra: ['linkedDatasets' => $linked],
+        );
+
+        $extra = end($this->traserCalls)['payload']['extra'];
+        $this->assertSame($linked, $extra['linkedDatasets']);
+        $this->assertSame($team->name, $extra['publisherName']);
     }
 
     private function firstVersionOfDatasetCreatedAs(string $status): DatasetVersion
@@ -74,6 +104,7 @@ class DatasetServiceCreateTest extends TestCase
                 'create_origin' => Dataset::ORIGIN_MANUAL,
             ],
             $team,
+            SavedBy::person($user->id, DatasetOrigin::MANUAL),
             null,
             null,
             targetGwdmVersion: '2.0',

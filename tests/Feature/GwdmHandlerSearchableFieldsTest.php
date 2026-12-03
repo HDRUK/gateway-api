@@ -65,6 +65,58 @@ class GwdmHandlerSearchableFieldsTest extends TestCase
         $this->assertArrayNotHasKey('waveType', $fields);
     }
 
+    private function abpiEnvelope(): array
+    {
+        $metadata = json_decode(
+            file_get_contents(base_path('tests/Unit/test_files/abpi/cohort_biobank.json')),
+            true
+        );
+
+        return ['gwdmVersion' => '2.3', 'metadata' => $metadata];
+    }
+
+    public function test_indexes_the_contract_filters_of_a_cohort_biobank_record(): void
+    {
+        $fields = (new GwdmHandlerFactory())->resolve('2.3')->toSearchableFields($this->abpiEnvelope());
+
+        $this->assertSame(['Cardiovascular', 'Metabolic & diabetes'], $fields['abpiTherapeuticArea']);
+        $this->assertSame(['Blood', 'DNA / RNA'], $fields['abpiSampleType']);
+        $this->assertSame(
+            ['Questionnaires & lifestyle', 'Physical measurements', 'Biomarkers & lab tests'],
+            $fields['abpiDataHeld']
+        );
+        $this->assertSame('No', $fields['abpiDataLinkage']);
+        $this->assertSame('Yes', $fields['abpiIndustryAccess']);
+    }
+
+    public function test_drops_the_filters_the_contract_does_not_ask_for(): void
+    {
+        $fields = (new GwdmHandlerFactory())->resolve('2.3')->toSearchableFields($this->abpiEnvelope());
+
+        foreach (['abpiFundingSourceType', 'abpiFollowUp', 'abpiEhrLink'] as $dropped) {
+            $this->assertArrayNotHasKey($dropped, $fields);
+        }
+    }
+
+    public function test_a_record_without_abpi_answers_indexes_them_as_null(): void
+    {
+        $envelope = $this->abpiEnvelope();
+        data_forget($envelope, 'metadata.abpi.consentAndAccess');
+        data_forget($envelope, 'metadata.abpi.diseaseAreaSamplesAndData.sampleTypes');
+
+        $fields = (new GwdmHandlerFactory())->resolve('2.3')->toSearchableFields($envelope);
+
+        $this->assertNull($fields['abpiSampleType']);
+        $this->assertNull($fields['abpiIndustryAccess']);
+        $this->assertNull($fields['abpiDataLinkage']);
+        $this->assertSame(['Cardiovascular', 'Metabolic & diabetes'], $fields['abpiTherapeuticArea']);
+    }
+
+    public function test_a_cohort_biobank_record_is_a_searchable_dataset(): void
+    {
+        $this->assertTrue((new GwdmHandlerFactory())->resolve('2.3')->isDatasetRecord($this->abpiEnvelope()));
+    }
+
     public function test_search_request_rejects_an_invalid_advanced_tree(): void
     {
         $data = [

@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Laravel\Pennant\Feature;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 use Tests\Traits\Authorization;
 use Tests\Traits\MockExternalApis;
@@ -534,6 +535,166 @@ class CohortRequestTest extends TestCase
                 'cohort_request_id' => $cohortRequest->id,
                 'permission_id' => $permission->id,
             ])->exists()
+        );
+    }
+
+    public function test_update_approved_cohort_admin_with_nhse_sde_approval_keeps_admin_permission(): void
+    {
+        Mail::fake();
+
+        $cohortRequest = CohortRequest::create([
+            'user_id' => User::factory()->create()->id,
+            'request_status' => CohortRequestStatus::APPROVED,
+            'nhse_sde_request_status' => null,
+        ]);
+        $generalAccess = Permission::where(['application' => 'cohort', 'name' => 'GENERAL_ACCESS'])->first();
+        $systemAdmin = Permission::where('name', 'SYSTEM_ADMIN')->first();
+        CohortRequestHasPermission::create(['cohort_request_id' => $cohortRequest->id, 'permission_id' => $generalAccess->id]);
+        CohortRequestHasPermission::create(['cohort_request_id' => $cohortRequest->id, 'permission_id' => $systemAdmin->id]);
+
+        $this->json(
+            'PUT',
+            self::TEST_URL.'/'.$cohortRequest->id,
+            [
+                'request_status' => 'APPROVED',
+                'nhse_sde_request_status' => 'APPROVED',
+                'details' => 'NHS SDE access approved.',
+            ],
+            $this->header,
+        )->assertStatus(Config::get('statuscodes.STATUS_OK.code'));
+
+        $permissionIds = CohortRequestHasPermission::where('cohort_request_id', $cohortRequest->id)
+            ->pluck('permission_id')
+            ->all();
+
+        $this->assertEqualsCanonicalizing([$generalAccess->id, $systemAdmin->id], $permissionIds);
+    }
+
+    public function test_suspending_cohort_admin_removes_admin_permission(): void
+    {
+        Mail::fake();
+
+        $cohortRequest = CohortRequest::create([
+            'user_id' => User::factory()->create()->id,
+            'request_status' => CohortRequestStatus::APPROVED,
+            'nhse_sde_request_status' => null,
+        ]);
+        $systemAdmin = Permission::where('name', 'SYSTEM_ADMIN')->first();
+        CohortRequestHasPermission::create(['cohort_request_id' => $cohortRequest->id, 'permission_id' => $systemAdmin->id]);
+
+        $this->json(
+            'PUT',
+            self::TEST_URL.'/'.$cohortRequest->id,
+            [
+                'request_status' => 'SUSPENDED',
+                'nhse_sde_request_status' => null,
+                'details' => 'Suspended.',
+            ],
+            $this->header,
+        )->assertStatus(Config::get('statuscodes.STATUS_OK.code'));
+
+        $this->assertFalse(
+            CohortRequestHasPermission::where('cohort_request_id', $cohortRequest->id)->exists()
+        );
+    }
+
+    public static function approvableStatusesWithAdmin(): array
+    {
+        return [
+            'renewing' => [CohortRequestStatus::RENEWING],
+            'expired' => [CohortRequestStatus::EXPIRED],
+        ];
+    }
+
+    #[DataProvider('approvableStatusesWithAdmin')]
+    public function test_approving_cohort_admin_from_status_keeps_admin_permission(CohortRequestStatus $fromStatus): void
+    {
+        Mail::fake();
+
+        $cohortRequest = CohortRequest::create([
+            'user_id' => User::factory()->create()->id,
+            'request_status' => $fromStatus,
+            'nhse_sde_request_status' => null,
+        ]);
+        $generalAccess = Permission::where(['application' => 'cohort', 'name' => 'GENERAL_ACCESS'])->first();
+        $systemAdmin = Permission::where(['application' => 'cohort', 'name' => 'SYSTEM_ADMIN'])->first();
+        CohortRequestHasPermission::create(['cohort_request_id' => $cohortRequest->id, 'permission_id' => $systemAdmin->id]);
+
+        $this->json(
+            'PUT',
+            self::TEST_URL.'/'.$cohortRequest->id,
+            [
+                'request_status' => 'APPROVED',
+                'nhse_sde_request_status' => null,
+                'details' => 'Approved.',
+            ],
+            $this->header,
+        )->assertStatus(Config::get('statuscodes.STATUS_OK.code'));
+
+        $permissionIds = CohortRequestHasPermission::where('cohort_request_id', $cohortRequest->id)
+            ->pluck('permission_id')
+            ->all();
+
+        $this->assertEqualsCanonicalizing([$generalAccess->id, $systemAdmin->id], $permissionIds);
+    }
+
+    public function test_approving_banned_user_replaces_banned_with_general_access(): void
+    {
+        Mail::fake();
+
+        $cohortRequest = CohortRequest::create([
+            'user_id' => User::factory()->create()->id,
+            'request_status' => CohortRequestStatus::BANNED,
+            'nhse_sde_request_status' => null,
+        ]);
+        $generalAccess = Permission::where(['application' => 'cohort', 'name' => 'GENERAL_ACCESS'])->first();
+        $banned = Permission::where(['application' => 'cohort', 'name' => 'BANNED'])->first();
+        CohortRequestHasPermission::create(['cohort_request_id' => $cohortRequest->id, 'permission_id' => $banned->id]);
+
+        $this->json(
+            'PUT',
+            self::TEST_URL.'/'.$cohortRequest->id,
+            [
+                'request_status' => 'APPROVED',
+                'nhse_sde_request_status' => null,
+                'details' => 'Unbanned.',
+            ],
+            $this->header,
+        )->assertStatus(Config::get('statuscodes.STATUS_OK.code'));
+
+        $this->assertSame(
+            [$generalAccess->id],
+            CohortRequestHasPermission::where('cohort_request_id', $cohortRequest->id)->pluck('permission_id')->all()
+        );
+    }
+
+    public function test_banning_cohort_admin_removes_admin_permission(): void
+    {
+        Mail::fake();
+
+        $cohortRequest = CohortRequest::create([
+            'user_id' => User::factory()->create()->id,
+            'request_status' => CohortRequestStatus::APPROVED,
+            'nhse_sde_request_status' => null,
+        ]);
+        $systemAdmin = Permission::where(['application' => 'cohort', 'name' => 'SYSTEM_ADMIN'])->first();
+        $banned = Permission::where(['application' => 'cohort', 'name' => 'BANNED'])->first();
+        CohortRequestHasPermission::create(['cohort_request_id' => $cohortRequest->id, 'permission_id' => $systemAdmin->id]);
+
+        $this->json(
+            'PUT',
+            self::TEST_URL.'/'.$cohortRequest->id,
+            [
+                'request_status' => 'BANNED',
+                'nhse_sde_request_status' => null,
+                'details' => 'Banned.',
+            ],
+            $this->header,
+        )->assertStatus(Config::get('statuscodes.STATUS_OK.code'));
+
+        $this->assertSame(
+            [$banned->id],
+            CohortRequestHasPermission::where('cohort_request_id', $cohortRequest->id)->pluck('permission_id')->all()
         );
     }
 

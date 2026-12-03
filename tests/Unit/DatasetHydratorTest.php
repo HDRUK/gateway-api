@@ -223,6 +223,44 @@ class DatasetHydratorTest extends TestCase
     }
 
     // -------------------------------------------------------------------------
+    // Mini view: ABPI card facts
+    // -------------------------------------------------------------------------
+
+    public function test_mini_view_carries_abpi_size_and_sample_types_for_the_result_card(): void
+    {
+        $team = Team::factory()->create();
+        $dataset = Dataset::factory()->for($team)->create(['status' => Dataset::STATUS_ACTIVE, 'partner_context' => 'ABPI']);
+        $gwdm = json_decode(file_get_contents(base_path('tests/Unit/test_files/abpi/cohort_biobank.json')), true);
+        DatasetVersion::create([
+            'dataset_id' => $dataset->id,
+            'version' => 1,
+            'patch' => null,
+            'metadata' => ['gwdmVersion' => '2.3', 'metadata' => $gwdm, 'original_metadata' => []],
+            'gwdm_version' => '2.3',
+            'title' => $gwdm['summary']['title'],
+            'short_title' => $gwdm['summary']['shortTitle'],
+        ]);
+
+        $metadata = (new DatasetHydrator())->hydrate([$this->makeHit((string) $dataset->id)], 'mini')[0]['metadata'];
+
+        $this->assertSame([
+            'size' => '~12,000 participants; ~40,000 serum and plasma aliquots',
+            'sampleTypes' => 'Serum; plasma; whole blood (DNA)',
+        ], $metadata['additional']['abpi']);
+        $this->assertArrayNotHasKey('abpi', $metadata);
+    }
+
+    public function test_mini_view_has_the_same_shape_for_records_without_abpi(): void
+    {
+        [$dataset] = $this->createDatasetWithSnapshotVersion('Plain Dataset');
+
+        $metadata = (new DatasetHydrator())->hydrate([$this->makeHit((string) $dataset->id)], 'mini')[0]['metadata'];
+
+        $this->assertArrayHasKey('abpi', $metadata['additional']);
+        $this->assertNull($metadata['additional']['abpi']);
+    }
+
+    // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
 

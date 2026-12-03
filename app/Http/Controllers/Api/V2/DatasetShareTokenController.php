@@ -6,6 +6,7 @@ use Config;
 use Auditor;
 use Exception;
 use App\Models\Team;
+use App\Models\User;
 use App\Models\Dataset;
 use App\Models\DatasetVersion;
 use App\Models\DatasetShareToken;
@@ -90,7 +91,8 @@ class DatasetShareTokenController extends Controller
                     'partner_context' => $this->partnerContext->getPartner(),
                 ]);
 
-                $seed = $this->collabMetadataSeed($team, $dataset->id);
+                $creatorEmail = isset($jwtUser['id']) ? User::find($jwtUser['id'])?->email : null;
+                $seed = $this->collabMetadataSeed($team, $dataset->id, null, $creatorEmail);
                 $seed['summary']['title'] = 'Untitled draft';
 
                 DatasetVersion::create([
