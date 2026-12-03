@@ -61,7 +61,6 @@ trait IndexesEmbeddedDocuments
         return $partners === [] || in_array(strtoupper($partner), $partners, true);
     }
 
-
     abstract public static function configKey(): string;
 
     public static function setting(string $key, mixed $default = null): mixed
@@ -77,7 +76,6 @@ trait IndexesEmbeddedDocuments
 
     /** The documents to index for one dataset version. */
     abstract public function documentsFor(DatasetVersion $version): array;
-
 
     /** The 'skipped' reason for a version with no documents. */
     protected static function emptyReason(): string
@@ -339,12 +337,5 @@ trait IndexesEmbeddedDocuments
         return $this->writer ??= $this->typesense->withTimeout(
             max(1, (int) static::setting('import_timeout', 120))
         );
-    }
-
-    private function ensureCollection(): void
-    {
-        if (! $this->typesense->collectionExists(static::collectionName())) {
-            $this->typesense->createCollection($this->schema());
-        }
     }
 }
