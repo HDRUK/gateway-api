@@ -33,42 +33,6 @@ class VariableIndex
         return 'variables';
     }
 
-    /**
-     * Variable indexing follows Scout's driver, so tests and environments
-     * without Typesense skip it rather than fail.
-     */
-    public static function enabled(): bool
-    {
-        return config('scout.driver') === 'typesense'
-            && (bool) config('typesense.variables.enabled', true);
-    }
-
-    public static function collectionName(): string
-    {
-        return config('scout.prefix', '').config('typesense.variables.collection', 'dataset_variables');
-    }
-
-    /**
-     * The partners whose variables are indexed (typesense.variables.partners);
-     * empty means every partner.
-     *
-     * @return string[]
-     */
-    public static function partners(): array
-    {
-        return array_values(array_filter(array_map(
-            fn (string $partner) => strtoupper(trim($partner)),
-            explode(',', (string) config('typesense.variables.partners', ''))
-        )));
-    }
-
-    public static function indexesPartner(string $partner): bool
-    {
-        $partners = self::partners();
-
-        return $partners === [] || in_array(strtoupper($partner), $partners, true);
-    }
-
     public function schema(): array
     {
         return [

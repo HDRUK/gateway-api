@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Services\Search\MetadataSummarySearch;
 use Mockery;
 use Tests\TestCase;
+use App\Http\Middleware\TrimStrings;
 
 /**
  * POST /api/v2/search/metadata-summary: the HTTP layer only.
@@ -58,6 +59,30 @@ class MetadataSummarySearchControllerTest extends TestCase
             ->andReturn(['terms' => ['asthma'], 'match' => 'any', 'datasets' => []]);
 
         $this->postJson(self::URL, ['terms' => ['asthma'], 'match' => 'any', 'dataset_ids' => [9, 5]])
+            ->assertOk();
+    }
+
+    public function test_padded_short_term_is_rejected_without_the_trim_middleware(): void
+    {
+        $this->enable();
+        $this->withoutMiddleware(TrimStrings::class);
+        $this->fakeService()->shouldNotReceive('search');
+
+        $this->postJson(self::URL, ['terms' => [' a ']])
+            ->assertStatus(400)
+            ->assertJsonPath('errors.0.field', 'terms.0');
+    }
+
+    public function test_request_trims_padded_terms_without_the_trim_middleware(): void
+    {
+        $this->enable();
+        $this->withoutMiddleware(TrimStrings::class);
+        $this->fakeService()->shouldReceive('search')
+            ->once()
+            ->with(['childhood asthma', 'copd'], MetadataSummarySearch::MATCH_ALL, null)
+            ->andReturn(['terms' => ['childhood asthma', 'copd'], 'match' => 'all', 'datasets' => []]);
+
+        $this->postJson(self::URL, ['terms' => ['  childhood asthma ', 'copd']])
             ->assertOk();
     }
 

@@ -23,11 +23,44 @@ trait IndexesEmbeddedDocuments
 {
     private ?TypesenseService $writer = null;
 
-    abstract public static function collectionName(): string;
+    abstract protected static function defaultCollectionName(): string;
 
-    abstract public static function partners(): array;
+    /**
+     * Indexing follows Scout's driver, so tests and environments without
+     * Typesense skip it rather than fail.
+     */
+    public static function enabled(): bool
+    {
+        return config('scout.driver') === 'typesense'
+            && (bool) static::setting('enabled', true);
+    }
 
-    abstract public static function indexesPartner(string $partner): bool;
+    public static function collectionName(): string
+    {
+        return config('scout.prefix', '').static::setting('collection', static::defaultCollectionName());
+    }
+
+    /**
+     * The partners whose documents are indexed (the config block's `partners`,
+     * comma-separated); empty means every partner.
+     *
+     * @return string[]
+     */
+    public static function partners(): array
+    {
+        return array_values(array_filter(array_map(
+            fn (string $partner) => strtoupper(trim($partner)),
+            explode(',', (string) static::setting('partners', ''))
+        )));
+    }
+
+    public static function indexesPartner(string $partner): bool
+    {
+        $partners = static::partners();
+
+        return $partners === [] || in_array(strtoupper($partner), $partners, true);
+    }
+
 
     abstract public static function configKey(): string;
 
@@ -45,18 +78,12 @@ trait IndexesEmbeddedDocuments
     /** The documents to index for one dataset version. */
     abstract public function documentsFor(DatasetVersion $version): array;
 
-    /** Whether the feature is on when the config block has no `enabled`. */
 
     /** The 'skipped' reason for a version with no documents. */
     protected static function emptyReason(): string
     {
         return 'no '.static::documentNoun();
     }
-
-    /**
-     * Indexing follows Scout's driver, so tests and environments without
-     * Typesense skip it rather than fail.
-     */
 
     /**
      * Drops and recreates the collection, then indexes every eligible
@@ -223,7 +250,10 @@ trait IndexesEmbeddedDocuments
      */
     public function syncDataset(int $datasetId): int
     {
-        $this->ensureCollection();
+        if (! $this->typesense->collectionExists(static::collectionName())) {
+            return 0;
+        }
+
         $this->removeDataset($datasetId);
 
         // Read directly: the dataset() relation doesn't select partner_context.

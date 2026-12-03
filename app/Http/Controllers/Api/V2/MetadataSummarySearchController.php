@@ -24,7 +24,7 @@ class MetadataSummarySearchController extends Controller
             return response()->json(['message' => 'Resource not found'], 404);
         }
 
-        $terms = array_map(fn ($term) => trim((string) $term), (array) $request->input('terms', []));
+        $terms = (array) $request->input('terms', []);
         $datasetIds = $request->has('dataset_ids') ? (array) $request->input('dataset_ids') : null;
 
         return response()->json([

@@ -32,46 +32,15 @@ class MetadataSummaryIndex
         return 'documents';
     }
 
+    protected static function defaultCollectionName(): string
+    {
+        return 'metadata_summary';
+    }
+
     // Keeps the existing 'skipped' reason rather than the default 'no documents'.
     protected static function emptyReason(): string
     {
         return 'no summary metadata';
-    }
-
-    /**
-     * Document indexing follows Scout's driver, so tests and environments
-     * without Typesense skip it rather than fail.
-     */
-    public static function enabled(): bool
-    {
-        return config('scout.driver') === 'typesense'
-            && (bool) config('typesense.summary_embedding_config.enabled', true);
-    }
-
-    public static function collectionName(): string
-    {
-        return config('scout.prefix', '').config('typesense.summary_embedding_config.collection', 'metadata_summary');
-    }
-
-    /**
-     * The partners whose documents are indexed (typesense.summary_embedding_config.partners);
-     * empty means every partner.
-     *
-     * @return string[]
-     */
-    public static function partners(): array
-    {
-        return array_values(array_filter(array_map(
-            fn (string $partner) => strtoupper(trim($partner)),
-            explode(',', (string) config('typesense.summary_embedding_config.partners', ''))
-        )));
-    }
-
-    public static function indexesPartner(string $partner): bool
-    {
-        $partners = self::partners();
-
-        return $partners === [] || in_array(strtoupper($partner), $partners, true);
     }
 
     public function schema(): array

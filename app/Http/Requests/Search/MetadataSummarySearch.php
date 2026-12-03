@@ -12,6 +12,21 @@ class MetadataSummarySearch extends BaseFormRequest
      *
      * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array|string>
      */
+
+    protected function prepareForValidation(): void
+    {
+        $terms = $this->input('terms');
+
+        if (is_array($terms)) {
+            $this->merge([
+                'terms' => array_map(
+                    fn ($term) => is_string($term) ? trim($term) : $term,
+                    $terms
+                ),
+            ]);
+        }
+    }
+
     public function rules(): array
     {
         return [
