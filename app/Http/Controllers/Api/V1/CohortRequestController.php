@@ -764,12 +764,19 @@ class CohortRequestController extends Controller
                     CohortRequestHasPermission::where('cohort_request_id', $id)->delete();
                     break;
                 case 'APPROVED':
-                    CohortRequestHasPermission::where('cohort_request_id', $id)->delete();
+                    $bannedPermissionId = Permission::where([
+                        'application' => 'cohort',
+                        'name' => 'BANNED',
+                    ])->value('id');
+                    CohortRequestHasPermission::where([
+                        'cohort_request_id' => $id,
+                        'permission_id' => $bannedPermissionId,
+                    ])->delete();
                     $permissions = Permission::where([
                         'application' => 'cohort',
                         'name' => 'GENERAL_ACCESS',
                     ])->first();
-                    CohortRequestHasPermission::create([
+                    CohortRequestHasPermission::firstOrCreate([
                         'cohort_request_id' => $id,
                         'permission_id' => $permissions->id,
                     ]);
@@ -1235,7 +1242,7 @@ class CohortRequestController extends Controller
 
         try {
             $permissionName = 'SYSTEM_ADMIN';
-            $perms = Permission::where('name', $permissionName)->first();
+            $perms = Permission::where(['application' => 'cohort', 'name' => $permissionName])->first();
             if (! $perms) {
                 throw new Exception($permissionName.' permission not found!');
             }
@@ -1345,7 +1352,7 @@ class CohortRequestController extends Controller
 
         try {
             $permissionName = 'SYSTEM_ADMIN';
-            $perms = Permission::where('name', $permissionName)->first();
+            $perms = Permission::where(['application' => 'cohort', 'name' => $permissionName])->first();
             if (! $perms) {
                 throw new Exception($permissionName.' permission not found!');
             }

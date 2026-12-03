@@ -43,7 +43,7 @@ class AdminSearchController extends Controller
                     'documentCount'   => $exists ? $typesense->documentCount($collectionName) : 0,
                     'databaseCount'   => $modelClass::count(),
                     'eligibleCount'   => $modelClass::indexEligible()->count(),
-                    'facetFields'     => config("typesense.facet_map.{$entity}", ''),
+                    'facetFields'     => implode(',', HDRUK::facetFields($entity)),
                 ];
             }
 

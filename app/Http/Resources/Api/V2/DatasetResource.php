@@ -38,6 +38,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * @property string|null $output_schema_model
  * @property string|null $output_schema_version
  * @property array|null $source_schema
+ * @property array|null $partner_extras
  * @property Team|null $team
  * @property int|null $durs_count
  * @property int|null $publications_count
@@ -75,6 +76,10 @@ class DatasetResource extends JsonResource
             // The schema this version was submitted in (e.g. HDRUK 4.1.0), or
             // null when it was not recorded. Always present.
             'source_schema' => $this->source_schema,
+
+            // What the dataset's partner extension adds for its page
+            // (App\Partners); null when there is nothing to add.
+            'partner_extras' => $this->partner_extras ?? null,
 
             'team' => $this->when(
                 isset($this->team),

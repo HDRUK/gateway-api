@@ -60,7 +60,7 @@ OpenAPI schemas: `Experiment` (model), `ExperimentInput` (`CreateExperiment`), `
 Image and design-review blocks upload through the shared upload endpoint with `POST /v1/files?entity_flag=experiments-media`:
 
 -   Only super admins can upload: `is_admin`, or the `hdruk.superadmin` role. Anyone else gets 401.
--   `ScanFileUpload` checks that the file decodes as an image and copies it to `/experiments/` on the media disk. It does not use `validateImage`, which enforces the 600×300 banner ratio.
+-   `ScanFileUpload` checks that the file decodes as an image and copies it to `/experiments/` on the media disk. It does not use `validateImage`, which enforces the minimum dimensions for team logos and collection images (see `image-upload-validation.md`).
 -   `GET /v1/files/{uuid}` returns a `url` (`MEDIA_URL` + the file location) once the upload is `PROCESSED`. The builder stores that URL in the block.
 
 ## Helpdesk tickets

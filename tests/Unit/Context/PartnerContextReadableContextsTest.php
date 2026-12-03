@@ -25,6 +25,24 @@ class PartnerContextReadableContextsTest extends TestCase
         Feature::deactivate(array_values(PartnerContext::CROSS_CONTEXT_FLAGS));
     }
 
+    public function test_listed_contexts_leave_out_own_page_contexts_unless_asked_for(): void
+    {
+        Feature::activate(['RenderSchemaCRUK', 'RenderSchemaABPI']);
+
+        $this->assertSame(['HDRUK', 'CRUK'], PartnerContext::listedContextsFor('HDRUK'));
+        $this->assertSame(['HDRUK', 'CRUK', 'ABPI'], PartnerContext::listedContextsFor('HDRUK', ['ABPI']));
+    }
+
+    public function test_asking_for_an_own_page_context_never_reads_past_its_flag(): void
+    {
+        $this->assertSame(['HDRUK'], PartnerContext::listedContextsFor('HDRUK', ['ABPI']));
+    }
+
+    public function test_a_partner_isolated_to_an_own_page_context_still_lists_it(): void
+    {
+        $this->assertSame(['ABPI'], PartnerContext::listedContextsFor('ABPI'));
+    }
+
     public function test_hdruk_is_restricted_to_itself_when_no_flags_are_active(): void
     {
         $this->assertSame(['HDRUK'], PartnerContext::readableContextsFor('HDRUK'));
@@ -44,9 +62,22 @@ class PartnerContextReadableContextsTest extends TestCase
         Feature::activate(array_values(PartnerContext::CROSS_CONTEXT_FLAGS));
 
         $this->assertSame(
-            ['HDRUK', 'CRUK', 'PRUK', 'CROCOD'],
+            ['HDRUK', 'CRUK', 'PRUK', 'CROCOD', 'ABPI'],
             PartnerContext::readableContextsFor('HDRUK'),
         );
+    }
+
+    /**
+     * ABPI survey data is embargoed until 2027-01-11; the HDRUK Gateway must
+     * not read it until RenderSchemaABPI is switched on.
+     */
+    public function test_hdruk_reads_abpi_only_when_its_flag_is_active(): void
+    {
+        Feature::activate(['RenderSchemaCRUK', 'RenderSchemaPRUK', 'RenderSchemaCROCOD']);
+        $this->assertNotContains('ABPI', PartnerContext::readableContextsFor('HDRUK'));
+
+        Feature::activate('RenderSchemaABPI');
+        $this->assertContains('ABPI', PartnerContext::readableContextsFor('HDRUK'));
     }
 
     public function test_flags_are_undefined_so_an_unseeded_environment_fails_closed(): void
@@ -64,6 +95,7 @@ class PartnerContextReadableContextsTest extends TestCase
         $this->assertSame(['CRUK'], PartnerContext::readableContextsFor('CRUK'));
         $this->assertSame(['PRUK'], PartnerContext::readableContextsFor('PRUK'));
         $this->assertSame(['CROCOD'], PartnerContext::readableContextsFor('CROCOD'));
+        $this->assertSame(['ABPI'], PartnerContext::readableContextsFor('ABPI'));
     }
 
     public function test_instance_method_uses_request_partner(): void

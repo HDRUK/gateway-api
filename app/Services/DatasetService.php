@@ -15,6 +15,7 @@ use App\Models\DatasetVersion;
 use App\Models\DatasetVersionHasSpatialCoverage;
 use App\Models\SpatialCoverage;
 use App\Models\Team;
+use App\Partners\PartnerExtensions;
 use App\Services\Gwdm\GwdmHandlerFactory;
 use App\Services\Gwdm\SavedBy;
 use App\Services\Gwdm\SnapshotRule;
@@ -216,6 +217,11 @@ class DatasetService
             }
 
             $dataset->setRelation('versions', collect([$withLinks]));
+
+            // What the dataset's partner adds for its page, if anything.
+            $dataset->partner_extras = app(PartnerExtensions::class)
+                ->for($dataset->partner_context)
+                ?->datasetExtras($envelope);
         }
 
         $dataset->source_schema = $withLinks
@@ -312,6 +318,9 @@ class DatasetService
     /**
      * Create a new dataset, translating metadata via MMC/TRASER.
      *
+     * $extra is merged into the TRASER `extra` input, for maps that take more
+     * than the defaults (e.g. ABPI's linkedDatasets).
+     *
      * Returns ['translated' => true,  'dataset_id' => int, 'version_id' => int]
      *      or ['translated' => false, 'response'   => array] on translation failure.
      */
@@ -323,17 +332,18 @@ class DatasetService
         ?string $inputVersion,
         string $targetGwdmVersion,
         string $partnerContext = 'HDRUK',
+        array $extra = [],
     ): array {
         $input['metadata'] = $this->extractMetadata($input['metadata']);
 
         $payload = $input['metadata'];
-        $payload['extra'] = [
+        $payload['extra'] = array_merge([
             'id' => 'placeholder',
             'pid' => 'placeholder',
             'datasetType' => 'Health and disease',
             'publisherId' => $team->pid,
             'publisherName' => $team->name,
-        ];
+        ], $extra);
 
         $isDraft = $input['status'] === Dataset::STATUS_DRAFT;
         $traserResponse = MMC::translateDataModelType(

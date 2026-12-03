@@ -432,7 +432,7 @@ class UploadTest extends TestCase
     public function test_team_logo_from_upload_with_success(): void
     {
         $teamId = Team::all()->random()->id;
-        $file = UploadedFile::fake()->image('team_logo.jpeg', 600, 300);
+        $file = UploadedFile::fake()->image('team_logo.jpeg', 300, 300);
 
         // post file to files endpoint
         $response = $this->json(
@@ -483,7 +483,7 @@ class UploadTest extends TestCase
     {
         $teamId = Team::all()->random()->id;
         // test an image of the wrong size fails to upload
-        $file = UploadedFile::fake()->image('team_logo.jpg', 400, 300);
+        $file = UploadedFile::fake()->image('team_logo.jpg', 400, 299);
         // post file to files endpoint
         $response = $this->json(
             'POST',
@@ -526,7 +526,7 @@ class UploadTest extends TestCase
     public function test_collection_image_from_upload_with_success(): void
     {
         $collectionId = Collection::all()->random()->id;
-        $file = UploadedFile::fake()->image('collection_image.jpg', 600, 300);
+        $file = UploadedFile::fake()->image('collection_image.jpg', 300, 300);
         // post file to files endpoint
         $response = $this->json(
             'POST',
@@ -577,7 +577,7 @@ class UploadTest extends TestCase
     {
         $collectionId = Collection::all()->random()->id;
         // test an image of the wrong size fails to upload
-        $file = UploadedFile::fake()->image('collection_image.jpg', 400, 300);
+        $file = UploadedFile::fake()->image('collection_image.jpg', 299, 400);
         // post file to files endpoint
         $response = $this->json(
             'POST',

@@ -223,6 +223,95 @@ class DatasetHydratorTest extends TestCase
     }
 
     // -------------------------------------------------------------------------
+    // Mini view: ABPI card facts
+    // -------------------------------------------------------------------------
+
+    public function test_mini_view_carries_abpi_size_and_sample_types_for_the_result_card(): void
+    {
+        $team = Team::factory()->create();
+        $dataset = Dataset::factory()->for($team)->create(['status' => Dataset::STATUS_ACTIVE, 'partner_context' => 'ABPI']);
+        $gwdm = json_decode(file_get_contents(base_path('tests/Unit/test_files/abpi/cohort_biobank.json')), true);
+        DatasetVersion::create([
+            'dataset_id' => $dataset->id,
+            'version' => 1,
+            'patch' => null,
+            'metadata' => ['gwdmVersion' => '2.3', 'metadata' => $gwdm, 'original_metadata' => []],
+            'gwdm_version' => '2.3',
+            'title' => $gwdm['summary']['title'],
+            'short_title' => $gwdm['summary']['shortTitle'],
+        ]);
+
+        $metadata = (new DatasetHydrator())->hydrate([$this->makeHit((string) $dataset->id)], 'mini')[0]['metadata'];
+
+        $this->assertSame([
+            'context' => 'ABPI',
+            'facts' => [
+                'size' => '~12,000 participants; ~40,000 serum and plasma aliquots',
+                'sampleTypes' => 'Serum; plasma; whole blood (DNA)',
+                'alsoOnGateway' => [],
+            ],
+        ], $metadata['additional']['partner']);
+        $this->assertArrayNotHasKey('abpi', $metadata);
+    }
+
+    /**
+     * The "also on the Gateway" link, by dataset id so the card links within
+     * the site it is on (the stored url carries the importing site's host).
+     * Only active datasets are linked.
+     */
+    public function test_mini_view_lists_the_active_gateway_datasets_an_abpi_entry_links_to(): void
+    {
+        $team = Team::factory()->create();
+        $linked = Dataset::factory()->for($team)->create(['status' => Dataset::STATUS_ACTIVE, 'pid' => 'example-linked-pid']);
+        Dataset::factory()->for($team)->create(['status' => Dataset::STATUS_DRAFT, 'pid' => 'example-draft-pid']);
+
+        $gwdm = json_decode(file_get_contents(base_path('tests/Unit/test_files/abpi/cohort_biobank.json')), true);
+        $gwdm['linkage']['datasetLinkage']['linkedDatasets'] = [
+            ['pid' => 'example-linked-pid', 'title' => 'Example Linked Dataset', 'url' => 'http://elsewhere.example/en/dataset/999'],
+            ['pid' => 'example-draft-pid', 'title' => 'Example Draft Dataset', 'url' => 'http://elsewhere.example/en/dataset/998'],
+            ['pid' => 'example-missing-pid', 'title' => 'Example Missing Dataset', 'url' => 'http://elsewhere.example/en/dataset/997'],
+        ];
+        $dataset = Dataset::factory()->for($team)->create(['status' => Dataset::STATUS_ACTIVE, 'partner_context' => 'ABPI']);
+        DatasetVersion::create([
+            'dataset_id' => $dataset->id,
+            'version' => 1,
+            'patch' => null,
+            'metadata' => ['gwdmVersion' => '2.3', 'metadata' => $gwdm, 'original_metadata' => []],
+            'gwdm_version' => '2.3',
+            'title' => $gwdm['summary']['title'],
+            'short_title' => $gwdm['summary']['shortTitle'],
+        ]);
+
+        $metadata = (new DatasetHydrator())->hydrate([$this->makeHit((string) $dataset->id)], 'mini')[0]['metadata'];
+
+        $this->assertSame(
+            [['id' => $linked->id, 'title' => 'Example Linked Dataset']],
+            $metadata['additional']['partner']['facts']['alsoOnGateway'],
+        );
+    }
+
+    public function test_mini_view_has_the_same_shape_for_records_without_partner_facts(): void
+    {
+        [$dataset] = $this->createDatasetWithSnapshotVersion('Plain Dataset');
+
+        $metadata = (new DatasetHydrator())->hydrate([$this->makeHit((string) $dataset->id)], 'mini')[0]['metadata'];
+
+        $this->assertArrayHasKey('partner', $metadata['additional']);
+        $this->assertNull($metadata['additional']['partner']);
+        $this->assertArrayNotHasKey('abpi', $metadata['additional']);
+    }
+
+    public function test_mini_view_has_no_partner_facts_for_a_partner_without_an_extension(): void
+    {
+        [$dataset] = $this->createDatasetWithSnapshotVersion('Partner Dataset');
+        $dataset->update(['partner_context' => 'CRUK']);
+
+        $metadata = (new DatasetHydrator())->hydrate([$this->makeHit((string) $dataset->id)], 'mini')[0]['metadata'];
+
+        $this->assertNull($metadata['additional']['partner']);
+    }
+
+    // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
 

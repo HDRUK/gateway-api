@@ -6,12 +6,15 @@ namespace App\Services\Gwdm;
  * GWDM 2.3 adds population and waveOf (no behaviour change), and
  * required.recordType, so a GWDM record is no longer always a dataset:
  * "caseStudy" records (CROCOD trial case studies) are stored the same way but
- * must stay out of dataset search.
+ * must stay out of dataset search. "cohortBiobank" records are datasets. A
+ * partner's own search fields come from its extension (App\Partners), not
+ * from here.
  */
 class Gwdm23Handler extends Gwdm2xHandler
 {
     public const RECORD_TYPE_DATASET = 'dataset';
     public const RECORD_TYPE_CASE_STUDY = 'caseStudy';
+    public const RECORD_TYPE_COHORT_BIOBANK = 'cohortBiobank';
 
     public function hasRecordTypes(): bool
     {

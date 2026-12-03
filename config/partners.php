@@ -11,6 +11,7 @@ use App\Http\Resources\Api\V1\CancerTypeFilterResource;
 use App\Http\Resources\Api\V1\CancerTypeFilterIndexResource;
 use App\Services\CrukAuthService;
 use App\Http\Resources\Api\V1\AuthResource;
+use App\Partners\Abpi\AbpiExtension;
 
 /**
  * Partner context configuration.
@@ -53,9 +54,22 @@ return [
     | Cross-context read (HDRUK portal safeguard)
     |--------------------------------------------------------------------------
     | Which partner contexts the HDRUK operator context may read and render is
-    | controlled by the RenderSchemaCRUK / RenderSchemaPRUK / RenderSchemaCROCOD
-    | feature flags, not by config. See PartnerContext::CROSS_CONTEXT_FLAGS.
+    | controlled by the RenderSchemaCRUK / RenderSchemaPRUK / RenderSchemaCROCOD /
+    | RenderSchemaABPI feature flags, not by config. See PartnerContext::CROSS_CONTEXT_FLAGS.
     */
+
+    /*
+    |--------------------------------------------------------------------------
+    | Partner extensions
+    |--------------------------------------------------------------------------
+    | What a partner adds to core dataset behaviour - search fields, result
+    | card facts, dataset page extras - keyed by the record's partner context.
+    | Core code finds them through App\Partners\PartnerExtensions and never
+    | names a partner. See App\Partners\PartnerExtension.
+    */
+    'extensions' => [
+        'ABPI' => AbpiExtension::class,
+    ],
 
     /*
     |--------------------------------------------------------------------------
@@ -120,6 +134,7 @@ return [
         'PRUK'  => ['model' => 'PRUK',  'version' => '1.0.0'],
         // Trial case studies, stored as GWDM 2.3 records with recordType caseStudy.
         'CROCOD' => ['model' => 'CROCOD', 'version' => '1.0.0'],
+        'ABPI'  => ['model' => 'ABPI',  'version' => '1.0.0'],
 
     ],
 
@@ -142,6 +157,7 @@ return [
         'CRUK' => 'Cancer Research UK',
         'PRUK' => 'Population Research UK',
         'CROCOD' => 'University of Dundee',
+        'ABPI' => 'Association of the British Pharmaceutical Industry',
 
     ],
 

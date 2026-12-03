@@ -65,6 +65,30 @@ class GwdmHandlerSearchableFieldsTest extends TestCase
         $this->assertArrayNotHasKey('waveType', $fields);
     }
 
+    private function abpiEnvelope(): array
+    {
+        $metadata = json_decode(
+            file_get_contents(base_path('tests/Unit/test_files/abpi/cohort_biobank.json')),
+            true
+        );
+
+        return ['gwdmVersion' => '2.3', 'metadata' => $metadata];
+    }
+
+    // A partner's own filters come from its extension, not the GWDM handler
+    // (see Tests\Unit\Partners\Abpi\AbpiExtensionTest).
+    public function test_leaves_a_partners_own_filters_to_its_extension(): void
+    {
+        $fields = (new GwdmHandlerFactory())->resolve('2.3')->toSearchableFields($this->abpiEnvelope());
+
+        $this->assertEmpty(preg_grep('/^abpi/', array_keys($fields)));
+    }
+
+    public function test_a_cohort_biobank_record_is_a_searchable_dataset(): void
+    {
+        $this->assertTrue((new GwdmHandlerFactory())->resolve('2.3')->isDatasetRecord($this->abpiEnvelope()));
+    }
+
     public function test_search_request_rejects_an_invalid_advanced_tree(): void
     {
         $data = [

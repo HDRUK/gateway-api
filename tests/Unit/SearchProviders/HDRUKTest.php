@@ -9,6 +9,7 @@ use App\Jobs\LogSearchAnalytics;
 use App\Jobs\SearchAnalyticsData;
 use App\SearchProviders\HDRUK;
 use App\Models\DatasetVersion;
+use App\Partners\PartnerExtensions;
 use App\Models\Tool;
 use App\Models\DataProviderColl;
 use App\Services\Search\VariableSearch;
@@ -763,6 +764,93 @@ class HDRUKTest extends TestCase
             ($searches[0]['filter_by'] ?? null) === 'partnerContext:=`HDRUK`', false);
 
         (new HDRUK())->search('asthma', 'datasets', []);
+    }
+
+    /**
+     * The ABPI landing page scopes on partnerContext. The caller's filter is
+     * ANDed with the partner scope, so it can narrow results but never read a
+     * context whose flag is off (ABPI is embargoed until RenderSchemaABPI).
+     */
+    public function test_a_partner_context_filter_cannot_escape_the_partner_scope(): void
+    {
+        Feature::deactivate(array_values(PartnerContext::CROSS_CONTEXT_FLAGS));
+
+        $this->mockTypesenseServiceExpectingSearches(fn ($searches) =>
+            ($searches[0]['filter_by'] ?? null) === 'partnerContext:=[`ABPI`] && partnerContext:=`HDRUK`', false);
+
+        (new HDRUK())->search('', 'datasets', [
+            'filters' => ['dataset' => ['partnerContext' => ['ABPI']]],
+        ]);
+    }
+
+    /**
+     * ABPI entries are listed on their own page only: with the flag on, the
+     * general search still leaves them out.
+     */
+    public function test_general_search_leaves_out_contexts_listed_on_their_own_page(): void
+    {
+        Feature::deactivate(array_values(PartnerContext::CROSS_CONTEXT_FLAGS));
+        Feature::activate(['RenderSchemaCRUK', 'RenderSchemaABPI']);
+
+        $this->mockTypesenseServiceExpectingSearches(fn ($searches) =>
+            ($searches[0]['filter_by'] ?? null) === 'partnerContext:=[`HDRUK`,`CRUK`]', false);
+
+        (new HDRUK())->search('asthma', 'datasets', []);
+    }
+
+    public function test_a_search_filtered_to_an_own_page_context_reads_it_when_flagged(): void
+    {
+        Feature::deactivate(array_values(PartnerContext::CROSS_CONTEXT_FLAGS));
+        Feature::activate('RenderSchemaABPI');
+
+        $this->mockTypesenseServiceExpectingSearches(fn ($searches) =>
+            ($searches[0]['filter_by'] ?? null) === 'partnerContext:=[`ABPI`] && partnerContext:=[`HDRUK`,`ABPI`]', false);
+
+        (new HDRUK())->search('', 'datasets', [
+            'filters' => ['dataset' => ['partnerContext' => ['ABPI']]],
+        ]);
+    }
+
+    public function test_search_filters_on_abpi_answers(): void
+    {
+        $this->mockTypesenseServiceExpectingSearches(fn ($searches) =>
+            ($searches[0]['filter_by'] ?? null) === 'abpiTherapeuticArea:=[`Oncology`] && abpiIndustryAccess:=[`Yes`,`Uncertain`]');
+
+        (new HDRUK())->search('', 'datasets', [
+            'filters' => ['dataset' => [
+                'abpiTherapeuticArea' => ['Oncology'],
+                'abpiIndustryAccess' => ['Yes', 'Uncertain'],
+            ]],
+        ]);
+    }
+
+    public function test_dataset_facet_and_filter_config_match_the_collection_schema(): void
+    {
+        $fields = collect((new DatasetVersion())->typesenseCollectionSchema()['fields'])->keyBy('name');
+        $partnerFacets = app(PartnerExtensions::class)->facetFields();
+
+        foreach ([...explode(',', config('typesense.facet_map.datasets')), ...$partnerFacets] as $facet) {
+            $this->assertTrue($fields[$facet]['facet'] ?? false, "{$facet} is a facet but not a facet field");
+        }
+        foreach ([...config('typesense.filterable_map.datasets'), ...$partnerFacets] as $filter) {
+            $this->assertTrue($fields->has($filter), "{$filter} is filterable but not in the schema");
+        }
+    }
+
+    // Partner filters come from the partners' extensions, not core config.
+    public function test_dataset_search_facets_on_every_partner_filter(): void
+    {
+        $this->mockTypesenseServiceExpectingSearches(fn ($searches) =>
+            in_array('abpiTherapeuticArea', explode(',', $searches[0]['facet_by'] ?? ''), true)
+            && in_array('abpiIndustryAccess', explode(',', $searches[0]['facet_by'] ?? ''), true));
+
+        (new HDRUK())->search('', 'datasets', []);
+    }
+
+    public function test_core_search_config_names_no_partner_fields(): void
+    {
+        $this->assertEmpty(preg_grep('/^abpi/', explode(',', config('typesense.facet_map.datasets'))));
+        $this->assertEmpty(preg_grep('/^abpi/', config('typesense.filterable_map.datasets')));
     }
 
     public function test_search_via_typesense_ands_the_advanced_clause_with_facet_filters(): void

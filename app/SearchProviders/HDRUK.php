@@ -7,6 +7,7 @@ use App\Context\PartnerContext;
 use App\Contracts\SearchProvider;
 use App\Jobs\LogSearchAnalytics;
 use App\Jobs\SearchAnalyticsData;
+use App\Partners\PartnerExtensions;
 use App\Services\Search\AdvancedQueryCompiler;
 use App\Services\Search\CollectionHydrator;
 use App\Services\Search\DataCustodianHydrator;
@@ -171,6 +172,28 @@ class HDRUK implements SearchProvider
         return array_values($this->hydrate($this->mapHitsToElastic($result['hits'] ?? [], $type), $type));
     }
 
+    /**
+     * A type's facet fields: those in config/typesense.php, and for datasets
+     * every partner extension's own.
+     *
+     * @return string[]
+     */
+    public static function facetFields(string $type): array
+    {
+        return array_values(array_unique([
+            ...array_filter(explode(',', config("typesense.facet_map.{$type}", ''))),
+            ...self::partnerFacetFields($type),
+        ]));
+    }
+
+    /**
+     * @return string[]
+     */
+    private static function partnerFacetFields(string $type): array
+    {
+        return $type === 'datasets' ? app(PartnerExtensions::class)->facetFields() : [];
+    }
+
     public function similarDatasets(int $datasetId, int $limit): array
     {
         $modelClass = self::TYPESENSE_MODEL_MAP['datasets'];
@@ -292,11 +315,12 @@ class HDRUK implements SearchProvider
         // Inject the partner context scope. Using $clauses ensures the filter
         // is automatically AND-ed into every downstream query (exclusion,
         // date-range min/max, population buckets) without touching any of that
-        // code — partnerContext is not in facet_map, so it is never stripped
-        // by the multi-select exclusion-query logic.
-        $partnerFilter = $this->buildPartnerContextFilter($type);
+        // code. It is keyed apart from any field, like `advanced`: a caller's
+        // own partnerContext filter (the ABPI BioBanks page) sits under the
+        // field's key and must not be overwritten by, or overwrite, the scope.
+        $partnerFilter = $this->buildPartnerContextFilter($type, $params);
         if ($partnerFilter !== null) {
-            $clauses['partnerContext'] = $partnerFilter;
+            $clauses['partnerScope'] = $partnerFilter;
         }
 
         return $clauses;
@@ -332,7 +356,7 @@ class HDRUK implements SearchProvider
             'page'     => (int) ($params['page'] ?? 1),
         ]);
 
-        $facetFields = array_values(array_filter(explode(',', config("typesense.facet_map.{$type}", ''))));
+        $facetFields = self::facetFields($type);
         if (!empty($facetFields)) {
             $searchParams = array_merge($searchParams, TypesenseService::facetParams($facetFields));
         }
@@ -599,7 +623,10 @@ class HDRUK implements SearchProvider
      */
     private function buildFilterClauses(string $type, array $params): array
     {
-        $fields      = config("typesense.filterable_map.{$type}", []);
+        $fields      = [
+            ...config("typesense.filterable_map.{$type}", []),
+            ...self::partnerFacetFields($type),
+        ];
         $filterType  = self::FILTER_TYPE_MAP[$type]['type'] ?? $type;
         $typeFilters = $params['filters'][$filterType] ?? [];
         $clauses     = [];
@@ -722,20 +749,25 @@ class HDRUK implements SearchProvider
      * Returns a Typesense filter clause that scopes search results to the active
      * partner, mirroring Dataset::scopeForPartnerContext().
      *
-     * The readable contexts come from PartnerContext::readableContextsFor():
-     * the partner's own context, or for HDRUK its own plus each flagged one.
+     * The contexts come from PartnerContext::listedContextsFor(): the
+     * partner's own context, or for HDRUK its own plus each flagged one,
+     * leaving out the own-page contexts (ABPI) unless this search's own
+     * partnerContext filter asks for them.
      *
      * Only applies to the 'datasets' type; other entity types don't carry a
      * partner_context column and shouldn't be filtered.
      */
-    private function buildPartnerContextFilter(string $type): ?string
+    private function buildPartnerContextFilter(string $type, array $params = []): ?string
     {
         if ($type !== 'datasets') {
             return null;
         }
 
+        $filterType = self::FILTER_TYPE_MAP[$type]['type'] ?? $type;
+        $requested = $this->normalizeFilterValues($params['filters'][$filterType]['partnerContext'] ?? null);
+
         $partner = app(PartnerContext::class)->getPartner();
-        $readable = $partner ? PartnerContext::readableContextsFor($partner) : null;
+        $readable = $partner ? PartnerContext::listedContextsFor($partner, $requested) : null;
 
         if ($readable === null) {
             return null;

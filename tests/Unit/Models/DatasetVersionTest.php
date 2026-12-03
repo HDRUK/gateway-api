@@ -88,6 +88,30 @@ class DatasetVersionTest extends TestCase
         $this->assertFalse(DatasetVersion::indexEligible()->pluck('id')->contains($v1->id));
     }
 
+    /**
+     * Regression: dataset() selected no partner_context, so a version indexed
+     * on save (rather than by a bulk reindex, which selects it) always went
+     * into Typesense as HDRUK - showing partner records on the HDRUK Gateway
+     * whatever their RenderSchema flag, and hiding them from their own context.
+     */
+    public function test_a_version_indexed_on_its_own_carries_its_partner_context(): void
+    {
+        $team = Team::factory()->create();
+        $dataset = Dataset::factory()->for($team)->create([
+            'status' => Dataset::STATUS_ACTIVE,
+            'partner_context' => 'ABPI',
+        ]);
+        $version = $this->makeVersion($dataset, 1, 'Example Biobank');
+
+        $this->assertSame('ABPI', $version->fresh()->toSearchableArray()['partnerContext']);
+        $this->assertSame(
+            'ABPI',
+            (new DatasetVersion())->makeAllSearchableUsing(DatasetVersion::query())
+                ->where('dataset_versions.id', $version->id)->first()
+                ->toSearchableArray()['partnerContext']
+        );
+    }
+
     public function test_submittedMetadata_unwraps_a_stored_form_envelope(): void
     {
         $envelope = ['original_metadata' => [

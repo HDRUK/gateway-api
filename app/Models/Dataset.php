@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @property string|null $output_schema_model    set by DatasetService@prepareForShow
  * @property string|null $output_schema_version  set by DatasetService@prepareForShow
  * @property array|null $source_schema           set by DatasetService@prepareForShow
+ * @property array|null $partner_extras          set by DatasetService@prepareForShow (the partner extension's page extras)
  *
  * @OA\Schema(
  *   schema="Dataset",
