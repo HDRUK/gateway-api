@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Services\Search\MetadataSummarySearch;
+use App\Enums\SearchMatch;
 use Mockery;
 use Tests\TestCase;
 use App\Http\Middleware\TrimStrings;
@@ -42,7 +43,7 @@ class MetadataSummarySearchControllerTest extends TestCase
         $this->enable();
         $this->fakeService()->shouldReceive('search')
             ->once()
-            ->with(['childhood asthma', 'copd'], MetadataSummarySearch::MATCH_ALL, null)
+            ->with(['childhood asthma', 'copd'], SearchMatch::ALL, null)
             ->andReturn(['terms' => ['childhood asthma', 'copd'], 'match' => 'all', 'datasets' => []]);
 
         $this->postJson(self::URL, ['terms' => ['  childhood asthma ', 'copd']])
@@ -55,7 +56,7 @@ class MetadataSummarySearchControllerTest extends TestCase
         $this->enable();
         $this->fakeService()->shouldReceive('search')
             ->once()
-            ->with(['asthma'], MetadataSummarySearch::MATCH_ANY, [9, 5])
+            ->with(['asthma'], SearchMatch::ANY, [9, 5])
             ->andReturn(['terms' => ['asthma'], 'match' => 'any', 'datasets' => []]);
 
         $this->postJson(self::URL, ['terms' => ['asthma'], 'match' => 'any', 'dataset_ids' => [9, 5]])
@@ -79,7 +80,7 @@ class MetadataSummarySearchControllerTest extends TestCase
         $this->withoutMiddleware(TrimStrings::class);
         $this->fakeService()->shouldReceive('search')
             ->once()
-            ->with(['childhood asthma', 'copd'], MetadataSummarySearch::MATCH_ALL, null)
+            ->with(['childhood asthma', 'copd'], SearchMatch::ALL, null)
             ->andReturn(['terms' => ['childhood asthma', 'copd'], 'match' => 'all', 'datasets' => []]);
 
         $this->postJson(self::URL, ['terms' => ['  childhood asthma ', 'copd']])

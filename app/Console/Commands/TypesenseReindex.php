@@ -7,16 +7,19 @@ use App\SearchProviders\HDRUK;
 use App\Services\Search\CollectionReindexer;
 use App\Services\Search\VariableIndex;
 use App\Services\Search\MetadataSummaryIndex;
+use App\Contracts\EmbeddedDocumentIndex;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
 use Symfony\Component\Console\Helper\ProgressBar;
 
 class TypesenseReindex extends Command
 {
+    /** @var array<string, class-string<EmbeddedDocumentIndex>> */
     private const EMBEDDING_INDEXES = [
-    'variables' => VariableIndex::class,
-    'metadata_summary' => MetadataSummaryIndex::class,
-];
+          'variables' => VariableIndex::class,
+          'metadata_summary' => MetadataSummaryIndex::class,
+    ];
+
     /**
      * The name and signature of the console command.
      *
@@ -68,7 +71,7 @@ class TypesenseReindex extends Command
             }
 
             ini_set('memory_limit', $this->option('memory'));
-            return $this->rebuildEmbeddingIndex(self::EMBEDDING_INDEXES[$entity]);
+            return $this->rebuildEmbeddingIndex(app(self::EMBEDDING_INDEXES[$entity]));
         }
 
         if ($this->option('resume')) {
@@ -138,11 +141,10 @@ class TypesenseReindex extends Command
      * failed dataset is printed above it, and the bar shows the current
      * dataset's import as it goes. -v also lists skipped datasets.
      */
-    private function rebuildEmbeddingIndex(string $class): int
+    private function rebuildEmbeddingIndex(EmbeddedDocumentIndex $index): int
     {
-        $index = app($class);
-        $noun = $class::documentNoun();
-        $collection = $class::collectionName();
+        $noun = $index::documentNoun();
+        $collection = $index::collectionName();
         $resume = (bool) $this->option('resume');
         $started = microtime(true);
         /** @var ProgressBar|null $bar Created by the 'started' event. */
@@ -157,13 +159,13 @@ class TypesenseReindex extends Command
             $bar?->display();
         };
 
-        $partners = $class::partners();
+        $partners = $index::partners();
         $this->info(($resume ? 'Resuming' : 'Rebuilding') . " '{$collection}'.");
-        $this->line('  Partners: ' . ($partners === [] ? 'all' : implode(', ', $partners)) . ' (' . $class::configKey() . '.partners).');
+        $this->line('  Partners: ' . ($partners === [] ? 'all' : implode(', ', $partners)) . ' (' . $index::configKey() . '.partners).');
         $this->line(sprintf(
             '  %d documents per request, %ds timeout per request.',
-            $class::setting('import_batch_size'),
-            $class::setting('import_timeout'),
+            $index::setting('import_batch_size'),
+            $index::setting('import_timeout'),
         ));
 
         $total = $index->rebuild(function (string $event, array $context) use (&$bar, &$datasetStarted, &$tally, $above, $noun) {

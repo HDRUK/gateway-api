@@ -42,7 +42,7 @@ class DatasetVersionObserver
         if (MetadataSummaryIndex::enabled()) {
             SyncDatasetMetadataSummary::dispatch((int) $datasetVersion->dataset_id);
         }
-                   
+
         $dataset = Dataset::where([
             'id' => $datasetVersion->dataset_id,
         ])->select('id', 'status', 'team_id')->first();

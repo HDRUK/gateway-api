@@ -3,6 +3,7 @@
 namespace App\Services\Search\SearchTraits;
 
 use App\Context\PartnerContext;
+use App\Enums\SearchMatch;
 use App\Models\DatasetVersion;
 
 /**
@@ -27,10 +28,6 @@ trait SearchesEmbeddedDocuments
         return config(static::configKey().'.'.$key, $default);
     }
 
-    public const MATCH_ALL = 'all';
-
-    public const MATCH_ANY = 'any';
-
     /** The collection searched, e.g. VariableIndex::collectionName(). */
     abstract protected function indexCollection(): string;
 
@@ -44,7 +41,7 @@ trait SearchesEmbeddedDocuments
      * @param  string[]  $terms
      * @param  int[]|null  $datasetIds
      */
-    public function search(array $terms, string $match = self::MATCH_ALL, ?array $datasetIds = null): array
+    public function search(array $terms, SearchMatch $match = SearchMatch::ALL, ?array $datasetIds = null): array
     {
         $terms = array_values($terms);
         [$matches, $details] = $this->collectMatches($terms, $this->baseFilter($datasetIds));
@@ -60,7 +57,7 @@ trait SearchesEmbeddedDocuments
 
         return [
             'terms' => $terms,
-            'match' => $match,
+            'match' => $match->value,
             'datasets' => array_map(fn (int $id) => [
                 'id' => $id,
                 'title' => $details[$id]['title'] ?? null,
@@ -86,7 +83,7 @@ trait SearchesEmbeddedDocuments
         $terms = array_values($terms);
         [$matches] = $this->collectMatches($terms, $this->baseFilter(null));
 
-        return $this->rank($matches, count($terms), self::MATCH_ALL);
+        return $this->rank($matches, count($terms), SearchMatch::ALL);
     }
 
     /**
@@ -203,11 +200,11 @@ trait SearchesEmbeddedDocuments
      * Dataset ids, best first: those matching more terms, then those whose
      * closest documents are closest overall.
      */
-    private function rank(array $matches, int $termCount, string $match): array
+    private function rank(array $matches, int $termCount, SearchMatch $match): array
     {
         $scored = [];
         foreach ($matches as $datasetId => $byTerm) {
-            if ($match === self::MATCH_ALL && count($byTerm) < $termCount) {
+            if ($match === SearchMatch::ALL && count($byTerm) < $termCount) {
                 continue;
             }
 

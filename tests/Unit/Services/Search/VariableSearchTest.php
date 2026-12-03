@@ -3,6 +3,7 @@
 namespace Tests\Unit\Services\Search;
 
 use App\Context\PartnerContext;
+use App\Enums\SearchMatch;
 use App\Http\Requests\Search\VariableSearch as VariableSearchRequest;
 use App\Services\Search\VariableIndex;
 use App\Services\Search\VariableSearch;
@@ -91,7 +92,7 @@ class VariableSearchTest extends TestCase
             ]],
         ]);
 
-        $result = $service->search(['pregnancy outcomes', 'depression measures'], VariableSearch::MATCH_ANY);
+        $result = $service->search(['pregnancy outcomes', 'depression measures'], SearchMatch::ANY);
 
         $this->assertSame([1, 3], array_column($result['datasets'], 'id'));
         $this->assertSame([], $result['datasets'][1]['matches'][1]);
@@ -151,7 +152,7 @@ class VariableSearchTest extends TestCase
             [['document' => ['dataset_id' => '9', 'title' => 'Study 9', 'publisherName' => 'Example Custodian']]],
         );
 
-        $result = $service->search(['blood pressure'], VariableSearch::MATCH_ALL, [9, 5, 404]);
+        $result = $service->search(['blood pressure'], SearchMatch::ALL, [9, 5, 404]);
 
         $this->assertStringContainsString('dataset_id:=[9,5,404]', $searches[0]['filter_by']);
         // 404 isn't in the partner's index, so it drops out.
@@ -170,7 +171,7 @@ class VariableSearchTest extends TestCase
         $partner = Mockery::mock(PartnerContext::class);
         $partner->shouldReceive('getPartner')->andReturn('PRUK');
 
-        $result = (new VariableSearch($typesense, $partner))->search([], VariableSearch::MATCH_ANY, [7]);
+        $result = (new VariableSearch($typesense, $partner))->search([], SearchMatch::ANY, [7]);
 
         $this->assertSame([['id' => 7, 'title' => 'Study 7', 'publisherName' => 'Example Custodian', 'matches' => []]], $result['datasets']);
     }

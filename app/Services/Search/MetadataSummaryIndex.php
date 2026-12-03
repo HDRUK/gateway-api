@@ -7,6 +7,7 @@ use App\Services\DatasetService;
 use App\Services\Gwdm\GwdmHandlerFactory;
 use App\Services\Search\SearchTraits\IndexesEmbeddedDocuments;
 use App\Services\TypesenseService;
+use App\Contracts\EmbeddedDocumentIndex;
 
 /**
  * The Typesense collection behind summary metadata search: one document per field in the summary section.metadata.
@@ -14,7 +15,7 @@ use App\Services\TypesenseService;
  * Only the dataset's indexed version (DatasetVersion::shouldBeSearchable)
  * contributes, so the documents always match what dataset search shows.
  */
-class MetadataSummaryIndex
+class MetadataSummaryIndex implements EmbeddedDocumentIndex
 {
     use IndexesEmbeddedDocuments;
 

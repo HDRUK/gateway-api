@@ -3,7 +3,8 @@
 namespace App\Http\Requests\Search;
 
 use App\Http\Requests\BaseFormRequest;
-use App\Services\Search\MetadataSummarySearch as MetadataSummarySearchService;
+use App\Enums\SearchMatch;
+use Illuminate\Validation\Rule;
 
 class MetadataSummarySearch extends BaseFormRequest
 {
@@ -39,7 +40,7 @@ class MetadataSummarySearch extends BaseFormRequest
                 'distinct:ignore_case',
                 'regex:/^[^<>${}`\x00]*$/',
             ],
-            'match' => ['nullable', 'in:'.MetadataSummarySearchService::MATCH_ALL.','.MetadataSummarySearchService::MATCH_ANY],
+            'match' => ['nullable', Rule::enum(SearchMatch::class)],
             'dataset_ids' => ['nullable', 'array', 'max:'.(int) config('typesense.summary_embedding_config.max_datasets', 50)],
             'dataset_ids.*' => ['integer', 'min:1'],
         ];

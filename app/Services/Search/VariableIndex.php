@@ -6,6 +6,7 @@ use App\Models\DatasetVersion;
 use App\Services\DatasetService;
 use App\Services\Search\SearchTraits\IndexesEmbeddedDocuments;
 use App\Services\TypesenseService;
+use App\Contracts\EmbeddedDocumentIndex;
 
 /**
  * The Typesense collection behind variable search: one document per column
@@ -15,7 +16,7 @@ use App\Services\TypesenseService;
  * Only the dataset's indexed version (DatasetVersion::shouldBeSearchable)
  * contributes, so the variables always match what dataset search shows.
  */
-class VariableIndex
+class VariableIndex implements EmbeddedDocumentIndex
 {
     use IndexesEmbeddedDocuments;
 

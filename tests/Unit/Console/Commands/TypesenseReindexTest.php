@@ -100,7 +100,7 @@ class TypesenseReindexTest extends TestCase
     public function test_metadata_summary_reports_each_dataset_and_what_it_skipped(): void
     {
         // A fake index: rebuild() sends the events a real rebuild would.
-        $index = Mockery::mock(MetadataSummaryIndex::class);
+        $index = Mockery::mock(MetadataSummaryIndex::class)->makePartial();
         $index->shouldReceive('rebuild')->once()->andReturnUsing(function (callable $progress) {
             $progress('creating', []);
             $progress('started', ['datasets' => 2]);
@@ -120,7 +120,7 @@ class TypesenseReindexTest extends TestCase
 
     public function test_variables_reports_each_dataset_and_what_it_skipped(): void
     {
-        $index = Mockery::mock(VariableIndex::class);
+        $index = Mockery::mock(VariableIndex::class)->makePartial();
         $index->shouldReceive('rebuild')->once()->andReturnUsing(function (callable $progress) {
             $progress('creating', []);
             $progress('started', ['datasets' => 2]);
@@ -140,7 +140,7 @@ class TypesenseReindexTest extends TestCase
 
     public function test_a_failed_dataset_fails_the_command(): void
     {
-        $index = Mockery::mock(MetadataSummaryIndex::class);
+        $index = Mockery::mock(MetadataSummaryIndex::class)->makePartial();
         $index->shouldReceive('rebuild')->once()->andReturnUsing(function (callable $progress) {
             $progress('started', ['datasets' => 1]);
             $progress('failed', ['dataset_id' => 7, 'error' => 'timed out']);

@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Log;
  * The using class provides a promoted `$typesense` (TypesenseService),
  * configKey(), documentNoun(), schema() and
  * documentsFor().
+ * Classes using this trait should implement App\Contracts\EmbeddedDocumentIndex.
  */
 trait IndexesEmbeddedDocuments
 {

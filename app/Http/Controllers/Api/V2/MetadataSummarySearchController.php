@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V2;
 
 use App\Http\Controllers\Controller;
+use App\Enums\SearchMatch;
 use App\Http\Requests\Search\MetadataSummarySearch as MetadataSummarySearchRequest;
 use App\Services\Search\MetadataSummaryIndex;
 use App\Services\Search\MetadataSummarySearch;
@@ -31,7 +32,7 @@ class MetadataSummarySearchController extends Controller
             'message' => 'success',
             'data' => $this->metadata_summary_search->search(
                 $terms,
-                $request->input('match') ?? MetadataSummarySearch::MATCH_ALL,
+                $request->enum('match', SearchMatch::class) ?? SearchMatch::ALL,
                 $datasetIds,
             ),
         ]);

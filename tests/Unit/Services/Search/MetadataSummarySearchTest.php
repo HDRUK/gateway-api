@@ -3,6 +3,7 @@
 namespace Tests\Unit\Services\Search;
 
 use App\Context\PartnerContext;
+use App\Enums\SearchMatch;
 use App\Http\Requests\Search\MetadataSummarySearch as MetadataSummarySearchRequest;
 use App\Models\DatasetVersion;
 use App\Services\Search\MetadataSummaryIndex;
@@ -111,7 +112,7 @@ class MetadataSummarySearchTest extends TestCase
             ]],
         ]);
 
-        $result = $service->search(['childhood asthma', 'air pollution'], MetadataSummarySearch::MATCH_ANY);
+        $result = $service->search(['childhood asthma', 'air pollution'], SearchMatch::ANY);
 
         $this->assertSame([1, 3], array_column($result['datasets'], 'id'));
         $this->assertSame([], $result['datasets'][1]['matches'][1]);
@@ -237,7 +238,7 @@ class MetadataSummarySearchTest extends TestCase
             partner: 'PRUK',
         );
 
-        $result = $service->search(['asthma'], MetadataSummarySearch::MATCH_ALL, [9, 5, 404]);
+        $result = $service->search(['asthma'], SearchMatch::ALL, [9, 5, 404]);
 
         $this->assertStringContainsString('dataset_id:=[9,5,404]', $searches[0]['filter_by']);
         // 404 isn't readable by this caller (or isn't indexed), so it drops out.
@@ -261,7 +262,7 @@ class MetadataSummarySearchTest extends TestCase
         $partner = Mockery::mock(PartnerContext::class);
         $partner->shouldReceive('getPartner')->andReturn('PRUK');
 
-        $result = (new MetadataSummarySearch($typesense, $partner))->search([], MetadataSummarySearch::MATCH_ANY, [7]);
+        $result = (new MetadataSummarySearch($typesense, $partner))->search([], SearchMatch::ANY, [7]);
 
         $this->assertSame([['id' => 7, 'title' => 'Study 7', 'publisherName' => 'Example Custodian', 'matches' => []]], $result['datasets']);
     }
