@@ -295,7 +295,7 @@ class HDRUK implements SearchProvider
         // code. It is keyed apart from any field, like `advanced`: a caller's
         // own partnerContext filter (the ABPI BioBanks page) sits under the
         // field's key and must not be overwritten by, or overwrite, the scope.
-        $partnerFilter = $this->buildPartnerContextFilter($type);
+        $partnerFilter = $this->buildPartnerContextFilter($type, $params);
         if ($partnerFilter !== null) {
             $clauses['partnerScope'] = $partnerFilter;
         }
@@ -723,20 +723,25 @@ class HDRUK implements SearchProvider
      * Returns a Typesense filter clause that scopes search results to the active
      * partner, mirroring Dataset::scopeForPartnerContext().
      *
-     * The readable contexts come from PartnerContext::readableContextsFor():
-     * the partner's own context, or for HDRUK its own plus each flagged one.
+     * The contexts come from PartnerContext::listedContextsFor(): the
+     * partner's own context, or for HDRUK its own plus each flagged one,
+     * leaving out the own-page contexts (ABPI) unless this search's own
+     * partnerContext filter asks for them.
      *
      * Only applies to the 'datasets' type; other entity types don't carry a
      * partner_context column and shouldn't be filtered.
      */
-    private function buildPartnerContextFilter(string $type): ?string
+    private function buildPartnerContextFilter(string $type, array $params = []): ?string
     {
         if ($type !== 'datasets') {
             return null;
         }
 
+        $filterType = self::FILTER_TYPE_MAP[$type]['type'] ?? $type;
+        $requested = $this->normalizeFilterValues($params['filters'][$filterType]['partnerContext'] ?? null);
+
         $partner = app(PartnerContext::class)->getPartner();
-        $readable = $partner ? PartnerContext::readableContextsFor($partner) : null;
+        $readable = $partner ? PartnerContext::listedContextsFor($partner, $requested) : null;
 
         if ($readable === null) {
             return null;

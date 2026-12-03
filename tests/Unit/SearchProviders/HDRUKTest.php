@@ -782,6 +782,34 @@ class HDRUKTest extends TestCase
         ]);
     }
 
+    /**
+     * ABPI entries are listed on their own page only: with the flag on, the
+     * general search still leaves them out.
+     */
+    public function test_general_search_leaves_out_contexts_listed_on_their_own_page(): void
+    {
+        Feature::deactivate(array_values(PartnerContext::CROSS_CONTEXT_FLAGS));
+        Feature::activate(['RenderSchemaCRUK', 'RenderSchemaABPI']);
+
+        $this->mockTypesenseServiceExpectingSearches(fn ($searches) =>
+            ($searches[0]['filter_by'] ?? null) === 'partnerContext:=[`HDRUK`,`CRUK`]', false);
+
+        (new HDRUK())->search('asthma', 'datasets', []);
+    }
+
+    public function test_a_search_filtered_to_an_own_page_context_reads_it_when_flagged(): void
+    {
+        Feature::deactivate(array_values(PartnerContext::CROSS_CONTEXT_FLAGS));
+        Feature::activate('RenderSchemaABPI');
+
+        $this->mockTypesenseServiceExpectingSearches(fn ($searches) =>
+            ($searches[0]['filter_by'] ?? null) === 'partnerContext:=[`ABPI`] && partnerContext:=[`HDRUK`,`ABPI`]', false);
+
+        (new HDRUK())->search('', 'datasets', [
+            'filters' => ['dataset' => ['partnerContext' => ['ABPI']]],
+        ]);
+    }
+
     public function test_search_filters_on_abpi_answers(): void
     {
         $this->mockTypesenseServiceExpectingSearches(fn ($searches) =>
