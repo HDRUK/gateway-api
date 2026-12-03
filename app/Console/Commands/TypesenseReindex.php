@@ -11,7 +11,6 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Str;
 use Symfony\Component\Console\Helper\ProgressBar;
 
-
 class TypesenseReindex extends Command
 {
     private const EMBEDDING_INDEXES = [

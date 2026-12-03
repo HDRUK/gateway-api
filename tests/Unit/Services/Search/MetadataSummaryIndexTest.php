@@ -59,30 +59,29 @@ class MetadataSummaryIndexTest extends TestCase
 
     /** A searchable version with some descriptive metadata. */
     private function version(
-        array $summary = ['abstract' => 'Some abstract', 'description' => 'Some description'], 
+        array $summary = ['abstract' => 'Some abstract', 'description' => 'Some description'],
         ?string $title = 'Study',
         int $datasetId = 7,
         array $otherMetadata = [],
-        ): DatasetVersion
-        {
-            $envelope = [
-                'metadata' => ['summary' => $summary] + $otherMetadata
-                ];
+    ): DatasetVersion {
+        $envelope = [
+            'metadata' => ['summary' => $summary] + $otherMetadata
+            ];
 
-            $service = Mockery::mock(DatasetService::class);
-            $service->shouldReceive('getReconstructedMetadataEnvelope')->andReturn($envelope);
-            $this->app->instance(DatasetService::class, $service);
+        $service = Mockery::mock(DatasetService::class);
+        $service->shouldReceive('getReconstructedMetadataEnvelope')->andReturn($envelope);
+        $this->app->instance(DatasetService::class, $service);
 
-            $version = Mockery::mock(DatasetVersion::class)->makePartial();
-            $version->shouldReceive('shouldBeSearchable')->andReturn(true);
-            $version->dataset_id = $datasetId;
-            $version->version = 1;
-            $version->title = $title;
-            $version->setRelation('dataset', null);
+        $version = Mockery::mock(DatasetVersion::class)->makePartial();
+        $version->shouldReceive('shouldBeSearchable')->andReturn(true);
+        $version->dataset_id = $datasetId;
+        $version->version = 1;
+        $version->title = $title;
+        $version->setRelation('dataset', null);
 
-            return $version;
-       }
-       
+        return $version;
+    }
+
 
     private function rebuildDataset(DatasetVersion $version, array $alreadyIndexed = []): array
     {
@@ -274,4 +273,3 @@ class MetadataSummaryIndexTest extends TestCase
         }
     }
 }
-

@@ -19,7 +19,9 @@ class VariableIndex
 {
     use IndexesEmbeddedDocuments;
 
-    public function __construct(private readonly TypesenseService $typesense) {}
+    public function __construct(private readonly TypesenseService $typesense)
+    {
+    }
 
     public static function configKey(): string
     {

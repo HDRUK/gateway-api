@@ -63,7 +63,7 @@ class MetadataSummarySyncTest extends TestCase
         return Dataset::where('pid', self::PID)->firstOrFail();
     }
 
-   
+
     public function test_sync_replaces_the_documents_of_a_searchable_dataset(): void
     {
         $dataset = $this->dataset();
@@ -173,7 +173,7 @@ class MetadataSummarySyncTest extends TestCase
         Queue::fake();
         config([
             'scout.driver' => 'typesense',
-            'scout.queue' => true, 
+            'scout.queue' => true,
             'typesense.summary_embedding_config.enabled' => true]);
         $dataset = $this->dataset();
 
@@ -189,7 +189,7 @@ class MetadataSummarySyncTest extends TestCase
         Queue::fake();
         config([
         'scout.driver' => 'typesense',
-        'scout.queue' => true, 
+        'scout.queue' => true,
         'typesense.summary_embedding_config.enabled' => true]);
         $dataset = $this->dataset();
         $version = DatasetVersion::where('dataset_id', $dataset->id)->firstOrFail();

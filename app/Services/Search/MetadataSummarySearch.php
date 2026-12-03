@@ -17,7 +17,8 @@ class MetadataSummarySearch
     public function __construct(
         private readonly TypesenseService $typesense,
         private readonly PartnerContext $partnerContext,
-    ) {}
+    ) {
+    }
 
     public static function configKey(): string
     {
