@@ -6,7 +6,7 @@ use App\Models\Dataset;
 use App\Models\DatasetVersion;
 use App\Models\Team;
 use App\Models\User;
-use App\Services\Abpi\AbpiSurveyConverter;
+use App\Partners\Abpi\AbpiSurveyConverter;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Tests\TestCase;

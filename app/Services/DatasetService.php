@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Services\Abpi\AbpiFacetClassifier;
 use App\Context\GwdmVersionContext;
 use App\Enums\DatasetOrigin;
 use App\Enums\Partner;
@@ -16,6 +15,7 @@ use App\Models\DatasetVersion;
 use App\Models\DatasetVersionHasSpatialCoverage;
 use App\Models\SpatialCoverage;
 use App\Models\Team;
+use App\Partners\PartnerExtensions;
 use App\Services\Gwdm\GwdmHandlerFactory;
 use App\Services\Gwdm\SavedBy;
 use App\Services\Gwdm\SnapshotRule;
@@ -218,11 +218,10 @@ class DatasetService
 
             $dataset->setRelation('versions', collect([$withLinks]));
 
-            // The ABPI filter categories, for the dataset page to show as chips.
-            $abpi = data_get($envelope, 'metadata.abpi');
-            $dataset->abpi_categories = is_array($abpi)
-                ? app(AbpiFacetClassifier::class)->categoriesFor($abpi)
-                : null;
+            // What the dataset's partner adds for its page, if anything.
+            $dataset->partner_extras = app(PartnerExtensions::class)
+                ->for($dataset->partner_context)
+                ?->datasetExtras($envelope);
         }
 
         $dataset->source_schema = $withLinks

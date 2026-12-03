@@ -9,12 +9,12 @@ use Tests\TestCase;
 use Tests\Traits\MockExternalApis;
 
 /**
- * The dataset page shows an ABPI entry's therapeutic areas, sample types and
- * nations as the same categories the ABPI BioBanks filters use, so the API
- * sends them with the dataset. The key is on every dataset, null when there
- * is nothing to sort, so the payload shape is the same for every partner.
+ * A dataset comes with whatever its partner's extension adds for the dataset
+ * page - for an ABPI entry, its answers sorted into the ABPI filter
+ * categories. The key is on every dataset, null when there is nothing to
+ * add, so the payload shape is the same for every partner.
  */
-class DatasetAbpiCategoriesTest extends TestCase
+class DatasetPartnerExtrasTest extends TestCase
 {
     use MockExternalApis {
         setUp as commonSetUp;
@@ -63,7 +63,7 @@ class DatasetAbpiCategoriesTest extends TestCase
         $response = $this->show($dataset, 'ABPI');
 
         $response->assertStatus(200);
-        $categories = $response->json('data.abpi_categories');
+        $categories = $response->json('data.partner_extras.categories');
         $this->assertSame(['Cardiovascular', 'Metabolic & diabetes'], $categories['therapeuticArea']);
         $this->assertContains('Blood', $categories['sampleType']);
         $this->assertSame(['England'], $categories['nation']);
@@ -76,7 +76,8 @@ class DatasetAbpiCategoriesTest extends TestCase
         $response = $this->show($dataset, 'HDRUK');
 
         $response->assertStatus(200);
-        $this->assertArrayHasKey('abpi_categories', $response->json('data'));
-        $this->assertNull($response->json('data.abpi_categories'));
+        $this->assertArrayHasKey('partner_extras', $response->json('data'));
+        $this->assertNull($response->json('data.partner_extras'));
+        $this->assertArrayNotHasKey('abpi_categories', $response->json('data'));
     }
 }

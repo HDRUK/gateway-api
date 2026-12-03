@@ -1,8 +1,8 @@
 <?php
 
-namespace Tests\Unit\Services\Abpi;
+namespace Tests\Unit\Partners\Abpi;
 
-use App\Services\Abpi\AbpiSurveyConverter;
+use App\Partners\Abpi\AbpiSurveyConverter;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 

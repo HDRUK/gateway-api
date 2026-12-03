@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Services\Abpi;
+namespace App\Partners\Abpi;
 
 use InvalidArgumentException;
 
