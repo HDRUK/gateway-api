@@ -102,7 +102,7 @@ trait SearchesEmbeddedDocuments
             fn (string $term) => $this->termSearch($term, $baseFilter),
             $terms,
         ));
-        
+
         $matches = [];
         $details = [];
         foreach ($response['results'] ?? [] as $termIndex => $result) {
@@ -233,7 +233,7 @@ trait SearchesEmbeddedDocuments
             return [];
         }
 
-        $result = $this->typesense->rawSearch((new DatasetVersion)->searchableAs(), '*', [
+        $result = $this->typesense->rawSearch((new DatasetVersion())->searchableAs(), '*', [
             'filter_by' => $this->baseFilter($ids),
             'include_fields' => 'dataset_id,title,publisherName',
             'per_page' => count($ids),

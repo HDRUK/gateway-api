@@ -49,11 +49,7 @@ class MetadataSummarySyncTest extends TestCase
         $typesense = Mockery::mock(TypesenseService::class);
         $typesense->shouldReceive('withTimeout')->andReturn($this->writer);
         $typesense->shouldReceive('collectionExists')->andReturn($collectionExists);
-        if ($collectionExists) {
-            $typesense->shouldNotReceive('createCollection');
-        } else {
-            $typesense->shouldReceive('createCollection')->once();
-        }
+        $typesense->shouldNotReceive('createCollection');
 
         return new MetadataSummaryIndex($typesense);
     }
@@ -119,12 +115,12 @@ class MetadataSummarySyncTest extends TestCase
         $this->assertSame([], $this->imported);
     }
 
-    public function test_sync_creates_the_collection_when_it_is_missing(): void
+    public function test_sync_does_nothing_when_the_collection_is_missing(): void
     {
-        $this->writer->shouldReceive('deleteDocumentsWhere')->once();
+        $this->writer->shouldNotReceive('deleteDocumentsWhere');
+        $this->writer->shouldNotReceive('importDocuments');
 
-        // index(collectionExists: false) expects createCollection exactly once.
-        $this->index(collectionExists: false)->syncDataset($this->dataset()->id);
+        $this->assertSame(0, $this->index(collectionExists: false)->syncDataset($this->dataset()->id));
     }
 
     // --- The job ----------------------------------------------------------

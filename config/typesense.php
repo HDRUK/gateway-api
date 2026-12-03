@@ -2,6 +2,7 @@
 
 return [
 
+    'search_rate_limit' => (int) env('TYPESENSE_SEARCH_RATE_LIMIT', 30),
     // Facet fields per type, comma-delimited for Typesense's facet_by param.
     // Must match `facet => true` in the corresponding model's typesenseCollectionSchema().
     'facet_map' => [
@@ -93,7 +94,7 @@ return [
     // metadata.summary search: one document per summary field, matched
     // by meaning through Typesense's built-in embedding model.
     'summary_embedding_config' => [
-        'enabled'            => env('TYPESENSE_SUMMARY_EMBEDDING_ENABLED', true),
+        'enabled'            => env('TYPESENSE_SUMMARY_EMBEDDING_ENABLED', false),
         'collection'         => 'metadata_summary',
         'model'              => env('TYPESENSE_SUMMARY_EMBEDDING_MODEL', 'ts/all-MiniLM-L12-v2'),
         'distance_threshold' => (float) env('TYPESENSE_SUMMARY_EMBEDDING_DISTANCE', 0.70),

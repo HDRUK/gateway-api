@@ -96,4 +96,19 @@ class MetadataSummarySearchControllerTest extends TestCase
             ->assertStatus(400)
             ->assertJsonPath('errors.0.field', 'terms.0');
     }
+
+    public function test_requests_beyond_the_rate_limit_are_refused(): void
+    {
+        $this->enable();
+        config(['typesense.search_rate_limit' => 2]);
+        $this->fakeService()->shouldReceive('search')
+            ->twice()
+            ->andReturn(['terms' => ['asthma'], 'match' => 'all', 'datasets' => []]);
+
+        $this->postJson(self::URL, ['terms' => ['asthma']])->assertOk();
+        $this->postJson(self::URL, ['terms' => ['asthma']])->assertOk();
+
+        // The third never reaches the service.
+        $this->postJson(self::URL, ['terms' => ['asthma']])->assertStatus(429);
+    }
 }

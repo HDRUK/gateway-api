@@ -1386,7 +1386,7 @@ return [
         'path' => '/search/variables',
         'methodController' => 'VariableSearchController@search',
         'namespaceController' => 'App\Http\Controllers\Api\V2',
-        'middleware' => [],
+        'middleware' => ['throttle:embedded-search'],
         'constraint' => [],
     ],
     [
@@ -1395,7 +1395,7 @@ return [
         'path' => '/search/metadata-summary',
         'methodController' => 'MetadataSummarySearchController@search',
         'namespaceController' => 'App\Http\Controllers\Api\V2',
-        'middleware' => [],
+        'middleware' => ['throttle:embedded-search'],
         'constraint' => [],
     ],
 

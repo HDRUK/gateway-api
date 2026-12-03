@@ -33,6 +33,11 @@ class VariableIndex
         return 'variables';
     }
 
+    protected static function defaultCollectionName(): string
+    {
+        return 'dataset_variables';
+    }
+
     public function schema(): array
     {
         return [
