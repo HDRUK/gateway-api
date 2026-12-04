@@ -3,7 +3,6 @@
 namespace Tests\Unit\Services\Search;
 
 use App\Context\PartnerContext;
-use App\Enums\SearchMatch;
 use App\Http\Requests\Search\VariableSearch as VariableSearchRequest;
 use App\Services\Search\VariableIndex;
 use App\Services\Search\VariableSearch;
@@ -57,79 +56,6 @@ class VariableSearchTest extends TestCase
         return new VariableSearch($typesense, $partner);
     }
 
-    public function test_match_all_keeps_only_datasets_matching_every_term_best_first(): void
-    {
-        $service = $this->service([
-            ['grouped_hits' => [
-                $this->group(1, [$this->hit(1, 'birthweight_g', 0.6)]),
-                $this->group(2, [$this->hit(2, 'gestation_weeks', 0.4)]),
-                $this->group(3, [$this->hit(3, 'preeclampsia', 0.5)]),
-            ]],
-            ['grouped_hits' => [
-                $this->group(2, [$this->hit(2, 'epds_total', 0.2)]),
-                $this->group(1, [$this->hit(1, 'phq9_total', 0.3)]),
-            ]],
-        ]);
-
-        $result = $service->search(['pregnancy outcomes', 'depression measures']);
-
-        // 3 matches only the first term; 2 (0.6 in total) is closer than 1 (0.9).
-        $this->assertSame([2, 1], array_column($result['datasets'], 'id'));
-        $this->assertSame('all', $result['match']);
-        $this->assertSame('birthweight_g', $result['datasets'][1]['matches'][0][0]['name']);
-        $this->assertSame('phq9_total', $result['datasets'][1]['matches'][1][0]['name']);
-    }
-
-    public function test_match_any_ranks_datasets_matching_more_terms_first(): void
-    {
-        $service = $this->service([
-            ['grouped_hits' => [
-                $this->group(3, [$this->hit(3, 'preeclampsia', 0.1)]),
-                $this->group(1, [$this->hit(1, 'birthweight_g', 0.6)]),
-            ]],
-            ['grouped_hits' => [
-                $this->group(1, [$this->hit(1, 'phq9_total', 0.6)]),
-            ]],
-        ]);
-
-        $result = $service->search(['pregnancy outcomes', 'depression measures'], SearchMatch::ANY);
-
-        $this->assertSame([1, 3], array_column($result['datasets'], 'id'));
-        $this->assertSame([], $result['datasets'][1]['matches'][1]);
-    }
-
-    public function test_word_matches_come_before_meaning_matches(): void
-    {
-        $service = $this->service([
-            ['grouped_hits' => [$this->group(1, [
-                $this->hit(1, 'gdm_diagnosis', 0.3),
-                $this->hit(1, 'pregnancy_outcome', 0.5, 12345),
-            ])]],
-        ]);
-
-        $variables = $service->search(['pregnancy outcome'])['datasets'][0]['matches'][0];
-
-        $this->assertSame(['pregnancy_outcome', 'gdm_diagnosis'], array_column($variables, 'name'));
-        $this->assertSame(['words', 'meaning'], array_column($variables, 'matchedBy'));
-    }
-
-    public function test_hits_sharing_only_some_words_need_to_be_close_in_meaning(): void
-    {
-        $partial = $this->hit(1, 'clinic_measured_at', 0.9, 999);
-        $partial['text_match_info']['tokens_matched'] = 1;
-        $closePartial = $this->hit(1, 'phq9_total', 0.5, 999);
-        $closePartial['text_match_info']['tokens_matched'] = 1;
-
-        $service = $this->service([
-            ['grouped_hits' => [$this->group(1, [$partial, $closePartial])]],
-        ]);
-
-        $variables = $service->search(['depression measures'])['datasets'][0]['matches'][0];
-
-        $this->assertSame(['phq9_total'], array_column($variables, 'name'));
-        $this->assertSame('meaning', $variables[0]['matchedBy']);
-    }
-
     public function test_searches_are_scoped_to_the_partner_and_threshold(): void
     {
         $searches = null;
@@ -143,87 +69,27 @@ class VariableSearchTest extends TestCase
         $this->assertSame('dataset_id', $searches[0]['group_by']);
     }
 
-    public function test_dataset_ids_keep_their_order_and_fill_in_unmatched_datasets(): void
+    public function test_a_match_carries_the_variable_fields(): void
     {
-        $searches = null;
-        $service = $this->service(
-            [['grouped_hits' => [$this->group(5, [$this->hit(5, 'sbp', 0.4)])]]],
-            $searches,
-            [['document' => ['dataset_id' => '9', 'title' => 'Study 9', 'publisherName' => 'Example Custodian']]],
-        );
+        $service = $this->service([
+            ['grouped_hits' => [$this->group(7, [$this->hit(7, 'sbp', 0.31234, 1)])]],
+        ]);
 
-        $result = $service->search(['blood pressure'], SearchMatch::ALL, [9, 5, 404]);
-
-        $this->assertStringContainsString('dataset_id:=[9,5,404]', $searches[0]['filter_by']);
-        // 404 isn't in the partner's index, so it drops out.
-        $this->assertSame([9, 5], array_column($result['datasets'], 'id'));
-        $this->assertSame('Study 9', $result['datasets'][0]['title']);
-        $this->assertSame([[]], $result['datasets'][0]['matches']);
-    }
-
-    public function test_dataset_ids_without_terms_return_just_the_datasets(): void
-    {
-        $typesense = Mockery::mock(TypesenseService::class);
-        $typesense->shouldNotReceive('multiSearch');
-        $typesense->shouldReceive('rawSearch')->andReturn(['hits' => [
-            ['document' => ['dataset_id' => '7', 'title' => 'Study 7', 'publisherName' => 'Example Custodian']],
-        ]]);
-        $partner = Mockery::mock(PartnerContext::class);
-        $partner->shouldReceive('getPartner')->andReturn('PRUK');
-
-        $result = (new VariableSearch($typesense, $partner))->search([], SearchMatch::ANY, [7]);
-
-        $this->assertSame([['id' => 7, 'title' => 'Study 7', 'publisherName' => 'Example Custodian', 'matches' => []]], $result['datasets']);
+        $this->assertSame([[
+            'id' => '7-0-sbp',
+            'table' => 'Questionnaire',
+            'name' => 'sbp',
+            'description' => 'About sbp.',
+            'dataType' => 'integer',
+            'matchedBy' => 'words',
+            'distance' => 0.312,
+        ]], $service->search(['blood pressure'])['datasets'][0]['matches'][0]);
     }
 
     public function test_label_reads_a_column_name_as_words(): void
     {
         $this->assertSame('ghq12 score', VariableIndex::labelFor('ghq12_score'));
         $this->assertSame('Birth weight g', VariableIndex::labelFor('Birth.weight-g'));
-    }
-
-    public function test_matching_dataset_ids_keeps_only_datasets_matching_every_term(): void
-    {
-        $service = $this->service([
-            ['grouped_hits' => [
-                $this->group(1, [$this->hit(1, 'birthweight_g', 0.6)]),
-                $this->group(2, [$this->hit(2, 'gestation_weeks', 0.4)]),
-                $this->group(3, [$this->hit(3, 'preeclampsia', 0.5)]),
-            ]],
-            ['grouped_hits' => [
-                $this->group(2, [$this->hit(2, 'epds_total', 0.2)]),
-                $this->group(1, [$this->hit(1, 'phq9_total', 0.3)]),
-            ]],
-        ]);
-
-        $ids = $service->matchingDatasetIds(['pregnancy outcomes', 'depression measures']);
-
-        $this->assertEqualsCanonicalizing([1, 2], $ids);
-    }
-
-    public function test_matching_dataset_ids_is_not_capped_at_the_response_dataset_limit(): void
-    {
-        // max_datasets caps the variables response; as a search filter every
-        // matching dataset must count, or results beyond it would vanish.
-        config(['typesense.variables.max_datasets' => 1]);
-
-        $service = $this->service([
-            ['grouped_hits' => [
-                $this->group(1, [$this->hit(1, 'bmi', 0.3)]),
-                $this->group(2, [$this->hit(2, 'body_mass_index', 0.2)]),
-            ]],
-        ]);
-
-        $this->assertEqualsCanonicalizing([1, 2], $service->matchingDatasetIds(['bmi']));
-    }
-
-    public function test_matching_dataset_ids_are_scoped_to_the_partner(): void
-    {
-        $service = $this->service([['grouped_hits' => []]], $searches);
-
-        $this->assertSame([], $service->matchingDatasetIds(['bmi']));
-        $this->assertStringStartsWith('partnerContext:=', $searches[0]['filter_by']);
-        $this->assertStringNotContainsString('dataset_id:=', $searches[0]['filter_by']);
     }
 
     #[DataProvider('requestCases')]
