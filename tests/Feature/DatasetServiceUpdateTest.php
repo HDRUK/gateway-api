@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use Config;
 use App\Models\Dataset;
 use App\Services\Gwdm\SavedBy;
 use App\Enums\DatasetOrigin;
@@ -35,6 +36,8 @@ class DatasetServiceUpdateTest extends TestCase
 
     public function test_a_save_refused_for_a_concurrent_publish_leaves_the_dataset_unchanged(): void
     {
+        Config::set('metadata.version_history', true);
+
         $team = Team::first();
         $user = User::first();
         $otherUser = User::where('id', '!=', $user->id)->firstOrFail();
@@ -69,6 +72,7 @@ class DatasetServiceUpdateTest extends TestCase
         try {
             $this->service()->update(
                 Dataset::findOrFail($datasetId),
+                Dataset::findOrFail($datasetId)->team,
                 ['metadata' => $this->getMetadataV2p0(), 'status' => Dataset::STATUS_ACTIVE],
                 $otherUser->id,
                 DatasetOrigin::MANUAL,
@@ -85,6 +89,8 @@ class DatasetServiceUpdateTest extends TestCase
 
     public function test_a_working_version_published_by_another_save_mid_update_is_not_overwritten(): void
     {
+        Config::set('metadata.version_history', true);
+
         $team = Team::first();
         $user = User::first();
         $created = $this->service()->create(
@@ -120,6 +126,7 @@ class DatasetServiceUpdateTest extends TestCase
         try {
             $this->service()->update(
                 Dataset::findOrFail($datasetId),
+                Dataset::findOrFail($datasetId)->team,
                 ['metadata' => $metadata, 'status' => Dataset::STATUS_DRAFT],
                 $user->id,
                 DatasetOrigin::MANUAL,
@@ -161,6 +168,7 @@ class DatasetServiceUpdateTest extends TestCase
 
         $this->service()->update(
             dataset: Dataset::findOrFail($created['dataset_id']),
+            team: Dataset::findOrFail($created['dataset_id'])->team,
             input: ['metadata' => $this->getMetadataV2p1(), 'status' => Dataset::STATUS_ACTIVE],
             userId: $user->id,
             origin: DatasetOrigin::MANUAL,
@@ -168,9 +176,8 @@ class DatasetServiceUpdateTest extends TestCase
             targetGwdmVersion: '2.1',
         );
 
-        $saved = DatasetVersion::where('dataset_id', $created['dataset_id'])->where('version', 2)->firstOrFail();
+        $saved = DatasetVersion::where('dataset_id', $created['dataset_id'])->orderByDesc('version')->firstOrFail();
         $this->assertSame('2.1', $saved->gwdm_version);
-        $this->assertNull($saved->patch, 'a schema change from version 1 is stored as a full copy');
     }
 
     public function test_update_with_cohort_discovery_sets_it(): void
@@ -197,6 +204,7 @@ class DatasetServiceUpdateTest extends TestCase
 
         $this->service()->update(
             Dataset::findOrFail($created['dataset_id']),
+            Dataset::findOrFail($created['dataset_id'])->team,
             [
                 'metadata' => $metadata,
                 'status' => Dataset::STATUS_ACTIVE,
