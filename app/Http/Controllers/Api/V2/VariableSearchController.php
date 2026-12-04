@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V2;
 
+use App\Enums\SearchMatch;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Search\VariableSearch as VariableSearchRequest;
 use App\Services\Search\VariableIndex;
@@ -31,7 +32,7 @@ class VariableSearchController extends Controller
             'message' => 'success',
             'data' => $this->variables->search(
                 $terms,
-                $request->input('match') ?? VariableSearch::MATCH_ALL,
+                $request->enum('match', SearchMatch::class) ?? SearchMatch::ALL,
                 $datasetIds,
             ),
         ]);

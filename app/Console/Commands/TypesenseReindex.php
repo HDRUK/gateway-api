@@ -6,22 +6,30 @@ use App\Exceptions\TypesenseReindexException;
 use App\SearchProviders\HDRUK;
 use App\Services\Search\CollectionReindexer;
 use App\Services\Search\VariableIndex;
+use App\Services\Search\MetadataSummaryIndex;
+use App\Contracts\EmbeddedDocumentIndex;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
 use Symfony\Component\Console\Helper\ProgressBar;
 
 class TypesenseReindex extends Command
 {
+    /** @var array<string, class-string<EmbeddedDocumentIndex>> */
+    private const EMBEDDING_INDEXES = [
+      'variables' => VariableIndex::class,
+      'metadata_summary' => MetadataSummaryIndex::class,
+    ];
+
     /**
      * The name and signature of the console command.
      *
      * @var string
      */
     protected $signature = 'typesense:reindex
-        {entity? : One of: datasets, tools, collections, dur, publications, data_custodian_networks, data_custodians, variables}
+        {entity? : One of: datasets, tools, collections, dur, publications, data_custodian_networks, data_custodians, variables, metadata_summary}
         {--memory=1024M : memory_limit to apply for this command (bumped before the heavy import work runs)}
         {--list : List available entity types and exit}
-        {--resume : variables only: keep the collection and skip datasets already fully indexed}
+        {--resume : variables and summary only: keep the collection and skip datasets already fully indexed}
         {--upsert : Upsert into the live collection and prune stale documents, instead of rebuilding a new one behind the alias}';
 
     /**
@@ -31,7 +39,8 @@ class TypesenseReindex extends Command
      */
     protected $description = 'Rebuild a search entity\'s Typesense collection behind its alias (search stays up), or --upsert in place';
 
-    public function handle(CollectionReindexer $reindexer, VariableIndex $variables): int
+
+    public function handle(CollectionReindexer $reindexer): int
     {
         $modelMap = HDRUK::typesenseModelMap();
 
@@ -40,7 +49,9 @@ class TypesenseReindex extends Command
             foreach ($modelMap as $entityKey => $modelClass) {
                 $this->line("  {$entityKey} ({$modelClass})");
             }
-            $this->line('  variables (' . VariableIndex::class . ')');
+            foreach (self::EMBEDDING_INDEXES as $entityKey => $indexClass) {
+                $this->line("  {$entityKey} ({$indexClass})");
+            }
             return self::SUCCESS;
         }
 
@@ -53,18 +64,18 @@ class TypesenseReindex extends Command
 
         // Variables aren't a Scout model: one document per structural
         // metadata column, built by VariableIndex.
-        if ($entity === 'variables') {
+        if (isset(self::EMBEDDING_INDEXES[$entity])) {
             if ($this->option('upsert')) {
-                $this->error('--upsert does not apply to variables; use --resume to keep the collection.');
+                $this->error("--upsert does not apply to {$entity}; use --resume to keep the collection.");
                 return self::FAILURE;
             }
 
             ini_set('memory_limit', $this->option('memory'));
-            return $this->rebuildVariables($variables);
+            return $this->rebuildEmbeddingIndex(app(self::EMBEDDING_INDEXES[$entity]));
         }
 
         if ($this->option('resume')) {
-            $this->error('--resume only applies to variables.');
+            $this->error('--resume only applies to variables and metadata_summary.');
             return self::FAILURE;
         }
 
@@ -126,19 +137,20 @@ class TypesenseReindex extends Command
     }
 
     /**
-     * Rebuilds the variable index with a progress bar: each indexed or
+     * Rebuilds the embedding index with a progress bar: each indexed or
      * failed dataset is printed above it, and the bar shows the current
      * dataset's import as it goes. -v also lists skipped datasets.
      */
-    private function rebuildVariables(VariableIndex $variables): int
+    private function rebuildEmbeddingIndex(EmbeddedDocumentIndex $index): int
     {
-        $collection = VariableIndex::collectionName();
+        $noun = $index::documentNoun();
+        $collection = $index::collectionName();
         $resume = (bool) $this->option('resume');
         $started = microtime(true);
         /** @var ProgressBar|null $bar Created by the 'started' event. */
         $bar = null;
         $datasetStarted = 0.0;
-        $tally = ['indexed' => 0, 'variables' => 0, 'failed' => 0, 'skipped' => []];
+        $tally = ['indexed' => 0, 'documents' => 0, 'failed' => 0, 'skipped' => []];
 
         // Prints above the bar rather than through it.
         $above = function (string $line, string $style = 'line') use (&$bar) {
@@ -147,16 +159,16 @@ class TypesenseReindex extends Command
             $bar?->display();
         };
 
-        $partners = VariableIndex::partners();
+        $partners = $index::partners();
         $this->info(($resume ? 'Resuming' : 'Rebuilding') . " '{$collection}'.");
-        $this->line('  Partners: ' . ($partners === [] ? 'all' : implode(', ', $partners)) . ' (typesense.variables.partners).');
+        $this->line('  Partners: ' . ($partners === [] ? 'all' : implode(', ', $partners)) . ' (' . $index::configKey() . '.partners).');
         $this->line(sprintf(
-            '  %d variables per request, %ds timeout per request.',
-            config('typesense.variables.import_batch_size'),
-            config('typesense.variables.import_timeout'),
+            '  %d documents per request, %ds timeout per request.',
+            $index::setting('import_batch_size'),
+            $index::setting('import_timeout'),
         ));
 
-        $total = $variables->rebuild(function (string $event, array $context) use (&$bar, &$datasetStarted, &$tally, $above) {
+        $total = $index->rebuild(function (string $event, array $context) use (&$bar, &$datasetStarted, &$tally, $above, $noun) {
             switch ($event) {
                 case 'dropping':
                     $this->line('  Dropping the existing collection.');
@@ -165,13 +177,13 @@ class TypesenseReindex extends Command
                     $this->line('  Creating the collection (the first build downloads the embedding model)...');
                     break;
                 case 'pruned':
-                    $this->line('  Removed ' . number_format($context['variables']) . ' variables of partners no longer indexed.');
+                    $this->line('  Removed ' . number_format($context[$noun]) . " {$noun} of partners no longer indexed.");
                     break;
                 case 'resuming':
-                    $this->line("  Keeping the collection: {$context['indexed']} datasets already have variables indexed.");
+                    $this->line("  Keeping the collection: {$context['indexed']} datasets already have {$noun} indexed.");
                     break;
                 case 'started':
-                    $this->line("  Checking {$context['datasets']} dataset versions for variables.");
+                    $this->line("  Checking {$context['datasets']} dataset versions for {$noun}.");
                     $bar = $this->output->createProgressBar($context['datasets']);
                     $bar->setFormat(' %current%/%max% [%bar%] %percent:3s%% %elapsed:6s%/%estimated:-6s% %message%');
                     $bar->setMessage('');
@@ -179,27 +191,29 @@ class TypesenseReindex extends Command
                     break;
                 case 'dataset':
                     $datasetStarted = microtime(true);
-                    $bar->setMessage("dataset {$context['dataset_id']}: 0/" . number_format($context['variables']) . ' variables');
+                    $bar->setMessage("dataset {$context['dataset_id']}: 0/" . number_format($context[$noun]) . " {$noun}");
                     $bar->display();
                     break;
                 case 'batch':
                     $elapsed = max(microtime(true) - $datasetStarted, 0.001);
                     $bar->setMessage(sprintf(
-                        'dataset %d: %s/%s variables (%d/s)',
+                        'dataset %d: %s/%s %s (%d/s)',
                         $context['dataset_id'],
                         number_format($context['done']),
-                        number_format($context['variables']),
+                        number_format($context[$noun]),
+                        $noun,
                         $context['done'] / $elapsed,
                     ));
                     $bar->display();
                     break;
                 case 'indexed':
                     $tally['indexed']++;
-                    $tally['variables'] += $context['variables'];
+                    $tally['documents'] += $context[$noun];
                     $above(sprintf(
-                        '  ✓ dataset %d: %s variables in %s%s',
+                        '  ✓ dataset %d: %s %s in %s%s',
                         $context['dataset_id'],
-                        number_format($context['variables']),
+                        number_format($context[$noun]),
+                        $noun,
                         $this->duration(microtime(true) - $datasetStarted),
                         $context['failed'] ? " ({$context['failed']} rejected, see the log)" : '',
                     ));
@@ -226,9 +240,10 @@ class TypesenseReindex extends Command
         $this->newLine(2);
 
         $this->info(sprintf(
-            'Done in %s. %s variables indexed from %d %s.',
+            'Done in %s. %s %s indexed from %d %s.',
             $this->duration(microtime(true) - $started),
             number_format($total),
+            $noun,
             $tally['indexed'],
             Str::plural('dataset', $tally['indexed']),
         ));
@@ -243,7 +258,6 @@ class TypesenseReindex extends Command
 
         return self::SUCCESS;
     }
-
     private function duration(float $seconds): string
     {
         if ($seconds < 60) {

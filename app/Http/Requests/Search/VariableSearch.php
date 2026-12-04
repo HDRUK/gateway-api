@@ -3,7 +3,8 @@
 namespace App\Http\Requests\Search;
 
 use App\Http\Requests\BaseFormRequest;
-use App\Services\Search\VariableSearch as VariableSearchService;
+use App\Enums\SearchMatch;
+use Illuminate\Validation\Rule;
 
 class VariableSearch extends BaseFormRequest
 {
@@ -18,7 +19,7 @@ class VariableSearch extends BaseFormRequest
             // The comparison view may list datasets before any term is added.
             'terms' => ['required_without:dataset_ids', 'array', 'max:'.(int) config('typesense.variables.max_terms', 6)],
             'terms.*' => self::termRules(),
-            'match' => ['nullable', 'in:'.VariableSearchService::MATCH_ALL.','.VariableSearchService::MATCH_ANY],
+            'match' => ['nullable', Rule::enum(SearchMatch::class)],
             'dataset_ids' => ['nullable', 'array', 'max:'.(int) config('typesense.variables.max_datasets', 50)],
             'dataset_ids.*' => ['integer', 'min:1'],
         ];
