@@ -3,6 +3,10 @@
 namespace App\Http\Controllers\Api\V2;
 
 use App\Services\Gwdm\SourceSchema;
+use App\Enums\DatasetOrigin;
+use App\Enums\Partner;
+use App\Exceptions\MetadataNotTranslatedException;
+use App\Services\DatasetService;
 use Config;
 use Auditor;
 use Exception;
@@ -20,7 +24,6 @@ use App\Http\Controllers\Controller;
 use App\Http\Traits\MetadataOnboard;
 use App\Http\Traits\MetadataVersioning;
 use App\Models\Traits\ModelHelpers;
-use App\Jobs\TermExtraction;
 use Maatwebsite\Excel\Facades\Excel;
 use MetadataManagementController as MMC;
 use App\Http\Traits\DatasetsV2Helpers;
@@ -53,6 +56,7 @@ class TeamDatasetController extends Controller
         private readonly PartnerContext $partnerContext,
         private readonly GwdmMetadataHandler $gwdmHandler,
         private readonly DatasetActivationService $datasetActivationService,
+        private readonly DatasetService $datasetService,
     ) {
     }
 
@@ -631,87 +635,15 @@ class TeamDatasetController extends Controller
         }
 
         try {
-            $isCohortDiscovery = array_key_exists('is_cohort_discovery', $input) ? $input['is_cohort_discovery'] : false;
-
-            $input['team_id'] = $teamId;
-
-            $team = Team::where('id', $teamId)->first();
-            $currDataset = Dataset::where('id', $id)->first();
-            $currentPid = $currDataset->pid;
-
-            $payload = $this->extractMetadata($input['metadata']);
-            $payload['extra'] = [
-                'id'            => $id,
-                'pid'           => $currentPid,
-                'datasetType'   => 'Health and disease',
-                'publisherId'   => $team['pid'],
-                'publisherName' => $team['name'],
-            ];
-
-            $inputSchema = $input['metadata']['schemaModel'] ?? null;
-            $inputVersion = $input['metadata']['schemaVersion'] ?? null;
-
-            $submittedMetadata = $payload['metadata'];
-            $gwdmMetadata = null;
-
-            $traserResponse = MMC::translateDataModelType(
-                json_encode($payload),
-                Config::get('metadata.GWDM.name'),
-                Config::get('metadata.GWDM.version'),
-                $inputSchema,
-                $inputVersion,
-                $request['status'] !== Dataset::STATUS_DRAFT,
-                $request['status'] !== Dataset::STATUS_DRAFT
+            $versionNumber = $this->datasetService->update(
+                dataset: $initDataset,
+                team: Team::findOrFail($teamId),
+                input: $input,
+                userId: $jwtUser['id'] ?? $userId,
+                origin: DatasetOrigin::from($createOrigin),
+                partnerContext: $requestedPartner !== null ? Partner::from($requestedPartner) : null,
+                targetGwdmVersion: Config::get('metadata.GWDM.version'),
             );
-            if ($traserResponse['wasTranslated']) {
-                $gwdmMetadata = $traserResponse['metadata'];
-            } else {
-                return response()->json([
-                    'message' => 'metadata is in an unknown format and cannot be processed.',
-                    'details' => $traserResponse,
-                ], 400);
-            }
-
-            $updateTime = now();
-            $currDataset->update([
-                'user_id'          => $jwtUser['id'] ?? $userId,
-                'team_id'          => $teamId,
-                'updated'          => $updateTime,
-                'pid'              => $currentPid,
-                'create_origin'    => $createOrigin,
-                'status'           => $request['status'],
-                'is_cohort_discovery' => $isCohortDiscovery,
-                ...($requestedPartner !== null ? ['partner_context' => $requestedPartner] : []),
-            ]);
-
-            DatasetShareToken::revokeForActivatedDataset($currDataset->id, $request['status']);
-
-            $versionNumber = $currDataset->lastMetadataVersionNumber()->version;
-
-            $datasetVersionId = $this->updateMetadataVersion(
-                $currDataset,
-                $gwdmMetadata,
-                $submittedMetadata,
-                SourceSchema::declared($inputSchema, $inputVersion),
-            );
-
-            if ($request['status'] === Dataset::STATUS_ACTIVE) {
-                LinkageExtraction::dispatch(
-                    $currDataset->id,
-                    $datasetVersionId,
-                );
-                if (Config::get('ted.enabled')) {
-                    $tedData = Config::get('ted.use_partial') ? $payload['metadata']['summary'] : $payload['metadata'];
-
-                    TermExtraction::dispatch(
-                        $currDataset->id,
-                        $datasetVersionId,
-                        $versionNumber,
-                        base64_encode(gzcompress(gzencode(json_encode($tedData), 6))),
-                        Config::get('ted.use_partial')
-                    );
-                }
-            }
 
             Auditor::log([
                 'user_id'     => isset($jwtUser['id']) ? (int) $jwtUser['id'] : $userId,
@@ -725,6 +657,11 @@ class TeamDatasetController extends Controller
                 'message' => Config::get('statuscodes.STATUS_OK.message'),
             ], Config::get('statuscodes.STATUS_OK.code'));
 
+        } catch (MetadataNotTranslatedException $e) {
+            return response()->json([
+                'message' => 'metadata is in an unknown format and cannot be processed.',
+                'details' => $e->traserResponse,
+            ], 400);
         } catch (Exception $e) {
             Auditor::log([
                 'action_type' => 'EXCEPTION',

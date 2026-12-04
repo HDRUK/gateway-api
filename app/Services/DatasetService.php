@@ -7,6 +7,7 @@ use App\Context\GwdmVersionContext;
 use App\Enums\DatasetOrigin;
 use App\Enums\Partner;
 use App\Exceptions\DatasetNotPublishableException;
+use App\Exceptions\MetadataNotTranslatedException;
 use App\Jobs\LinkageExtraction;
 use App\Jobs\TermExtraction;
 use App\Models\DataAccessTemplate;
@@ -437,18 +438,19 @@ class DatasetService
     }
 
     /**
-     * Update an existing dataset with a new metadata version via TRASER.
+     * Update an existing dataset's metadata via TRASER, as V2 does: the metadata is
+     * stored as translated, the dataset belongs to the given team afterwards, and
+     * leaving out is_cohort_discovery turns it off. While version history is off
+     * (metadata.version_history) every save overwrites the latest version in full;
+     * with it on, a published dataset gets a new version on each save.
      *
-     * Each call — regardless of dataset status — creates a new DatasetVersion
-     * record, preserving a complete history of changes. Callers can therefore
-     * revert to any prior version via GET /datasets/{id}/version/{version}.
+     * Returns the version number written (used in the audit description).
      *
-     * Returns the previous version number (used in the audit description).
-     *
-     * @throws \RuntimeException when MMC translation fails
+     * @throws MetadataNotTranslatedException when MMC translation fails
      */
     public function update(
         Dataset $dataset,
+        Team $team,
         array $input,
         int $userId,
         DatasetOrigin $origin,
@@ -457,7 +459,6 @@ class DatasetService
         bool $validateInput = true,
         bool $validateOutput = true,
     ): int {
-        $team = $dataset->team;
         $payload = $this->extractMetadata($input['metadata']);
         $payload['extra'] = [
             'id' => $dataset->id,
@@ -469,7 +470,7 @@ class DatasetService
 
         $inputSchema = $input['metadata']['schemaModel'] ?? null;
         $inputVersion = $input['metadata']['schemaVersion'] ?? null;
-        $submittedMetadata = $input['metadata'];
+        $submittedMetadata = $payload['metadata'];
         $isDraft = $input['status'] === Dataset::STATUS_DRAFT;
 
         $traserResponse = MMC::translateDataModelType(
@@ -483,22 +484,16 @@ class DatasetService
         );
 
         if (! $traserResponse['wasTranslated']) {
-            throw new \RuntimeException('metadata is in an unknown format and cannot be processed');
+            throw new MetadataNotTranslatedException($traserResponse);
         }
 
         $latest = DatasetVersion::where('dataset_id', $dataset->id)->orderByDesc('version')->firstOrFail();
-        $newVersionNumber = self::replacesLatest($latest) ? $latest->version : $latest->version + 1;
-
-        $handler = $this->handlerFactory->resolve($targetGwdmVersion);
-        $gwdm = $handler->prepareMetadata(
-            $traserResponse['metadata'],
-            $dataset,
-            $team,
-            $newVersionNumber,
-        );
+        $newVersionNumber = self::overwritesLatest($latest) ? $latest->version : $latest->version + 1;
+        $gwdm = $traserResponse['metadata'];
 
         $datasetVersionId = DB::transaction(function () use (
             $dataset,
+            $team,
             $userId,
             $origin,
             $input,
@@ -512,11 +507,12 @@ class DatasetService
         ) {
             $dataset->update([
                 'user_id' => $userId,
+                'team_id' => $team->id,
                 'updated' => now(),
                 'pid' => $dataset->pid,
                 'create_origin' => $origin->value,
                 'status' => $input['status'],
-                'is_cohort_discovery' => $input['is_cohort_discovery'] ?? $dataset->is_cohort_discovery,
+                'is_cohort_discovery' => $input['is_cohort_discovery'] ?? false,
                 'partner_context' => $partnerContext?->value ?? $dataset->partner_context,
             ]);
 
@@ -537,94 +533,10 @@ class DatasetService
         // Dispatch LinkageExtraction + TermExtraction. These are complementary to
         // (not duplicated by) DatasetVersionObserver, which dispatches the Extract*
         // and indexing jobs on the "created" event — the observer never dispatches
-        // linkage or term extraction. Pass the prepared GWDM object (not the input
-        // wrapper) so the TED payload shape matches create() and updateV2().
-        $this->dispatchJobs($dataset, $datasetVersionId, $gwdm, $input['status']);
-
-        return $newVersionNumber;
-    }
-
-    /**
-     * V2 (legacy) update — overwrites the existing version row in place.
-     *
-     * Preserved for backwards compatibility with third-party integrations that
-     * rely on the v2 API. New integrations should use the v3 endpoint which
-     * stores RFC 6902 delta patches and creates an immutable version history.
-     *
-     * @throws \RuntimeException when MMC translation fails
-     */
-    public function updateV2(
-        Dataset $dataset,
-        array $input,
-        int $userId,
-        int $teamId,
-        string $createOrigin,
-        Team $team,
-        bool $validateInput = true,
-        bool $validateOutput = true,
-    ): int {
-        $payload = $this->extractMetadata($input['metadata']);
-        $payload['extra'] = [
-            'id' => $dataset->id,
-            'pid' => $dataset->pid,
-            'datasetType' => 'Health and disease',
-            'publisherId' => $team->pid,
-            'publisherName' => $team->name,
-        ];
-
-        $inputSchema = $input['metadata']['schemaModel'] ?? null;
-        $inputVersion = $input['metadata']['schemaVersion'] ?? null;
-        $submittedMetadata = $payload['metadata'];
-        $isDraft = $input['status'] === Dataset::STATUS_DRAFT;
-        $targetGwdmVersion = $this->gwdmVersionContext->targetVersion();
-
-        $traserResponse = MMC::translateDataModelType(
-            json_encode($payload),
-            Config::get('metadata.GWDM.name'),
-            $targetGwdmVersion,
-            $inputSchema,
-            $inputVersion,
-            ! $isDraft && $validateInput,
-            ! $isDraft && $validateOutput,
-        );
-
-        if (! $traserResponse['wasTranslated']) {
-            throw new \RuntimeException('metadata is in an unknown format and cannot be processed');
-        }
-
-        $versionNumber = $dataset->lastMetadataVersionNumber()->version;
-
-        $handler = $this->handlerFactory->resolve($targetGwdmVersion);
-        $gwdm = $handler->prepareMetadata(
-            $traserResponse['metadata'],
-            $dataset,
-            $team,
-            $versionNumber,
-        );
-
-        $dataset->update([
-            'user_id' => $userId,
-            'team_id' => $teamId,
-            'updated' => now(),
-            'pid' => $dataset->pid,
-            'create_origin' => $createOrigin,
-            'status' => $input['status'],
-            'is_cohort_discovery' => $input['is_cohort_discovery'] ?? false,
-        ]);
-
-        DatasetShareToken::revokeForActivatedDataset($dataset->id, $input['status']);
-
-        $datasetVersionId = $this->persistMetadataVersionLegacy(
-            $dataset,
-            $gwdm,
-            $submittedMetadata,
-            $versionNumber,
-            SourceSchema::declared($inputSchema, $inputVersion),
-        );
-
+        // linkage or term extraction. TED gets the submitted metadata, as V2 sends.
         $this->dispatchJobs($dataset, $datasetVersionId, $submittedMetadata, $input['status']);
 
-        return $versionNumber;
+        return $newVersionNumber;
     }
 
     /**
@@ -721,45 +633,6 @@ class DatasetService
     public function delete(int $id): void
     {
         MMC::deleteDataset($id);
-    }
-
-    /**
-     * V2 (legacy) version persistence — overwrites the existing version row.
-     * Mirrors MetadataVersioning@updateMetadataVersion for the service layer.
-     */
-    private function persistMetadataVersionLegacy(
-        Dataset $dataset,
-        array $newMetadata,
-        array $previousMetadata,
-        int $versionNumber,
-        SourceSchema $sourceSchema,
-    ): int {
-        $targetGwdmVersion = $this->gwdmVersionContext->targetVersion();
-        $handler = $this->handlerFactory->resolve($targetGwdmVersion);
-
-        $envelope = $handler->buildEnvelope($newMetadata, $previousMetadata);
-        [$title, $shortTitle] = $handler->extractTitleFields($newMetadata);
-
-        $dv = DatasetVersion::where([
-            'dataset_id' => $dataset->id,
-            'version' => $versionNumber,
-        ])->first();
-
-        // Overwrite the version row and rewrite its structured tables atomically
-        // (see persistMetadataVersion for the same rationale).
-        DB::transaction(function () use ($dv, $envelope, $title, $shortTitle, $targetGwdmVersion, $handler, $dataset, $newMetadata, $sourceSchema) {
-            $dv->metadata = json_encode($envelope);
-            $dv->title = $title;
-            $dv->short_title = $shortTitle;
-            $dv->gwdm_version = $targetGwdmVersion;
-            $dv->fill($sourceSchema->toColumns());
-            $dv->fill(SavedBy::unknown()->toColumns());
-            $dv->save();
-
-            $handler->afterStore($dataset, $dv, $newMetadata);
-        });
-
-        return $dv->id;
     }
 
     /**
@@ -923,14 +796,21 @@ class DatasetService
         return $latest->active_date === null;
     }
 
+    private static function keepsVersionHistory(): bool
+    {
+        return (bool) Config::get('metadata.version_history');
+    }
+
+    private static function overwritesLatest(DatasetVersion $latest): bool
+    {
+        return ! self::keepsVersionHistory() || self::replacesLatest($latest);
+    }
+
     /**
-     * Write the metadata for an update: replace the latest version when it has
-     * never been published, otherwise add the next version. Either way the row is
-     * a full snapshot or an RFC 6902 delta against the version before it, as
-     * SnapshotRule decides; reconstruction never walks more than
-     * (SnapshotRule::INTERVAL - 1) deltas.
-     *
-     * Only the latest version can be replaced, so no later delta depends on it.
+     * Write the metadata for an update. Without version history the latest
+     * version is overwritten in full. With it, the latest version is replaced
+     * when it has never been published, otherwise the next version is added,
+     * stored as a full snapshot or an RFC 6902 delta as SnapshotRule decides.
      *
      * @return int The ID of the written DatasetVersion row.
      */
@@ -944,7 +824,7 @@ class DatasetService
         bool $publish,
         string $targetGwdmVersion,
     ): int {
-        $replaceLatest = self::replacesLatest($latest);
+        $replaceLatest = self::overwritesLatest($latest);
         $newVersionNumber = $replaceLatest ? $latest->version : $latest->version + 1;
         $baseVersionNumber = $newVersionNumber - 1;
         $handler = $this->handlerFactory->resolve($targetGwdmVersion);
@@ -955,7 +835,9 @@ class DatasetService
             ->where('version', $baseVersionNumber)
             ->value('gwdm_version');
 
-        $isSnapshot = SnapshotRule::shouldSnapshot($newVersionNumber, $baseGwdmVersion, $targetGwdmVersion);
+        $isSnapshot = ! self::keepsVersionHistory()
+            || SnapshotRule::shouldSnapshot($newVersionNumber, $baseGwdmVersion, $targetGwdmVersion);
+        $firstPublished = $publish && ! ($replaceLatest && $latest->active_date !== null);
 
         $attributes = [
             ...$sourceSchema->toColumns(),
@@ -967,7 +849,7 @@ class DatasetService
             'title' => $title,
             'short_title' => $shortTitle,
             'gwdm_version' => $targetGwdmVersion,
-            ...($publish ? ['active_date' => now()] : []),
+            ...($firstPublished ? ['active_date' => now()] : []),
         ];
 
         // Persist the version row and its handler-owned structured tables in a
@@ -979,7 +861,7 @@ class DatasetService
             if ($replaceLatest) {
                 $dv = DatasetVersion::lockForUpdate()->findOrFail($latest->id);
 
-                if (! self::replacesLatest($dv)) {
+                if (! self::overwritesLatest($dv)) {
                     throw new \RuntimeException(
                         "Version {$dv->version} of dataset {$dataset->id} was published while this save was in progress; save again to add a new version."
                     );
@@ -1001,15 +883,9 @@ class DatasetService
             return $dv;
         });
 
-        // Sync the spatial coverage pivot for this new version. mapCoverage()
-        // upserts the version's coverage rows and prunes stale ones, and
-        // Dataset::getAllSpatialCoveragesAttribute() reads only the latest
-        // version's rows — so coverage reflects the current metadata, not a
-        // union across all historical versions.
-        $envelopeForCoverage = [
-            'metadata' => $newGwdmMetadata,
-        ];
-        $this->mapCoverage($envelopeForCoverage, $dv);
+        if (! $replaceLatest) {
+            $this->mapCoverage(['metadata' => $newGwdmMetadata], $dv);
+        }
 
         return $dv->id;
     }
