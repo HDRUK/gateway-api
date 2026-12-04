@@ -78,11 +78,11 @@ class MetadataSummarySyncTest extends TestCase
     public function test_sync_indexes_any_partner_when_no_partners_are_listed(): void
     {
         $dataset = $this->dataset();
-        $dataset->update(['partner_context' => 'HDRUK']);
+        $dataset->update(['partner_context' => 'PRUK']);
         $this->writer->shouldReceive('deleteDocumentsWhere')->once();
 
         $this->assertGreaterThan(0, $this->index()->syncDataset($dataset->id));
-        $this->assertSame(['HDRUK'], array_values(array_unique(array_column($this->imported, 'partnerContext'))));
+        $this->assertSame(['PRUK'], array_values(array_unique(array_column($this->imported, 'partnerContext'))));
     }
 
     public function test_sync_only_removes_a_dataset_of_an_unlisted_partner(): void

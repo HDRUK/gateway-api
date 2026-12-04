@@ -115,6 +115,18 @@ class VariableIndexPartnersTest extends TestCase
         $this->assertSame(4898, $pruned);
     }
 
+    public function test_resume_removes_datasets_that_are_no_longer_eligible(): void
+    {
+        // Dataset 999999 was indexed by an earlier run but no longer exists.
+        $this->writer->shouldReceive('rawSearch')->andReturn(['facet_counts' => [['counts' => [['value' => '999999', 'count' => 4]]]]]);
+        $this->writer->shouldReceive('deleteDocumentsWhere')->once()
+            ->with(VariableIndex::collectionName(), 'partnerContext:!=[`PRUK`]')->andReturn(['num_deleted' => 0]);
+        $this->writer->shouldReceive('deleteDocumentsWhere')->once()
+            ->with(VariableIndex::collectionName(), 'dataset_id:=999999');
+
+        $this->index(collectionExists: true)->rebuild(resume: true);
+    }
+
     public function test_sync_removes_and_skips_a_dataset_of_an_unlisted_partner(): void
     {
         $hdruk = $this->moveToHdruk();

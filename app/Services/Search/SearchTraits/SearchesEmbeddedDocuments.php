@@ -73,7 +73,7 @@ trait SearchesEmbeddedDocuments
     /**
      * Ids of every dataset, within the partner scope, matching each term,
      * best first. For narrowing another search, so not capped at
-     * max_datasets; each term still reaches at most 250 datasets.
+     * max_datasets; each term still reaches at most hits_per_term datasets (250 by default).
      *
      * @param  string[]  $terms
      * @return int[]
@@ -135,6 +135,7 @@ trait SearchesEmbeddedDocuments
     private function termSearch(string $term, string $filter): array
     {
         $threshold = (float) static::setting('distance_threshold', 0.70);
+        $candidates = (int) static::setting('vector_candidates', 2000);
 
         return [
             'collection' => $this->indexCollection(),
@@ -142,16 +143,16 @@ trait SearchesEmbeddedDocuments
             'query_by' => $this->queryBy(),
             'exclude_fields' => 'embedding',
             'filter_by' => $filter,
-            'vector_query' => "embedding:([], k: 2000, distance_threshold: {$threshold})",
+            'vector_query' => "embedding:([], k: {$candidates}, distance_threshold: {$threshold})",
             // Not drop_tokens_threshold: 0 - with no keyword hits it empties
             // the vector hits too. Partial word matches are sifted in documentMatch().
             'prefix' => false,
-            'num_typos' => 1,
+            'num_typos' => (int) static::setting('num_typos', 1),
             // Gives keyword hits a vector distance too, for sifting and ordering.
             'rerank_hybrid_matches' => true,
             'group_by' => 'dataset_id',
             'group_limit' => (int) static::setting('per_dataset', 25),
-            'per_page' => 250,
+            'per_page' => (int) static::setting('hits_per_term', 250),
         ];
     }
 

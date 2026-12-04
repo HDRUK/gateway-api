@@ -16,8 +16,8 @@ class TypesenseReindex extends Command
 {
     /** @var array<string, class-string<EmbeddedDocumentIndex>> */
     private const EMBEDDING_INDEXES = [
-          'variables' => VariableIndex::class,
-          'metadata_summary' => MetadataSummaryIndex::class,
+      'variables' => VariableIndex::class,
+      'metadata_summary' => MetadataSummaryIndex::class,
     ];
 
     /**
@@ -177,13 +177,13 @@ class TypesenseReindex extends Command
                     $this->line('  Creating the collection (the first build downloads the embedding model)...');
                     break;
                 case 'pruned':
-                    $this->line('  Removed ' . number_format($context[$noun]) . ' variables of partners no longer indexed.');
+                    $this->line('  Removed ' . number_format($context[$noun]) . " {$noun} of partners no longer indexed.");
                     break;
                 case 'resuming':
-                    $this->line("  Keeping the collection: {$context['indexed']} datasets already have variables indexed.");
+                    $this->line("  Keeping the collection: {$context['indexed']} datasets already have {$noun} indexed.");
                     break;
                 case 'started':
-                    $this->line("  Checking {$context['datasets']} dataset versions for variables.");
+                    $this->line("  Checking {$context['datasets']} dataset versions for {$noun}.");
                     $bar = $this->output->createProgressBar($context['datasets']);
                     $bar->setFormat(' %current%/%max% [%bar%] %percent:3s%% %elapsed:6s%/%estimated:-6s% %message%');
                     $bar->setMessage('');

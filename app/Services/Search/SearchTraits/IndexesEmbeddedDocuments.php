@@ -91,9 +91,9 @@ trait IndexesEmbeddedDocuments
      *
      * With $resume the collection is kept and datasets whose documents are
      * all indexed already are skipped, so an interrupted rebuild carries on
-     * rather than embedding everything again. Documents of partners no
-     * longer indexed are removed. A dataset that fails is reported and the
-     * rebuild moves on; resuming retries it.
+     * rather than embedding everything again. Documents of partners no longer indexed,
+     * and of datasets no longer eligible or searchable, are removed.
+     * A dataset that fails is reported and the rebuild moves on; resuming retries it.
      *
      * $progress receives an event name and its context, where {noun} is
      * documentNoun():
@@ -139,13 +139,20 @@ trait IndexesEmbeddedDocuments
         $progress('started', ['datasets' => (clone $eligible)->count()]);
 
         $total = 0;
+        $visited = [];
         $eligible
             ->with(self::documentRelations())
-            ->chunkById(100, function ($versions) use (&$total, $progress, $alreadyIndexed) {
+            ->chunkById(100, function ($versions) use (&$total, &$visited, $progress, $alreadyIndexed) {
                 foreach ($versions as $version) {
+                    $visited[(int) $version->dataset_id] = true;
                     $total += $this->rebuildDataset($version, $progress, $alreadyIndexed);
                 }
             });
+
+        // Indexed by an earlier run, but no longer eligible (deleted, or no team).
+        foreach (array_keys(array_diff_key($alreadyIndexed, $visited)) as $datasetId) {
+            $this->removeDataset($datasetId);
+        }
 
         return $total;
     }
@@ -159,22 +166,18 @@ trait IndexesEmbeddedDocuments
     {
         $datasetId = (int) $version->dataset_id;
         $noun = static::documentNoun();
+        $indexed = $alreadyIndexed[$datasetId] ?? 0;
 
         try {
             if (! $version->shouldBeSearchable()) {
-                $progress('skipped', ['dataset_id' => $datasetId, 'reason' => 'not searchable']);
-
-                return 0;
+                return $this->skipDataset($datasetId, 'not searchable', $indexed, $progress);
             }
 
             $documents = $this->documentsFor($version);
             if ($documents === []) {
-                $progress('skipped', ['dataset_id' => $datasetId, 'reason' => static::emptyReason()]);
-
-                return 0;
+                return $this->skipDataset($datasetId, static::emptyReason(), $indexed, $progress);
             }
 
-            $indexed = $alreadyIndexed[$datasetId] ?? 0;
             if ($indexed === count($documents)) {
                 $progress('skipped', ['dataset_id' => $datasetId, 'reason' => 'already indexed']);
 
@@ -213,6 +216,20 @@ trait IndexesEmbeddedDocuments
 
             return 0;
         }
+    }
+
+    /**
+     * Skips a dataset, first removing any documents an earlier run indexed
+     * for it, so a resumed rebuild doesn't leave them in search.
+     */
+    private function skipDataset(int $datasetId, string $reason, int $indexed, callable $progress): int
+    {
+        if ($indexed > 0) {
+            $this->removeDataset($datasetId);
+        }
+        $progress('skipped', ['dataset_id' => $datasetId, 'reason' => $reason]);
+
+        return 0;
     }
 
     /**

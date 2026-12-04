@@ -58,7 +58,7 @@ class VariableIndexTest extends TestCase
     }
 
     /** A searchable version whose metadata has $columns columns. */
-    private function version(int $columns, int $datasetId = 7): DatasetVersion
+    private function version(int $columns, int $datasetId = 7, bool $searchable = true): DatasetVersion
     {
         $envelope = ['metadata' => ['structuralMetadata' => [[
             'name' => 'Table',
@@ -70,11 +70,11 @@ class VariableIndexTest extends TestCase
         $this->app->instance(DatasetService::class, $service);
 
         $version = Mockery::mock(DatasetVersion::class)->makePartial();
-        $version->shouldReceive('shouldBeSearchable')->andReturn(true);
         $version->dataset_id = $datasetId;
         $version->version = 1;
         $version->title = 'Study';
         $version->setRelation('dataset', null);
+        $version->shouldReceive('shouldBeSearchable')->andReturn($searchable);
 
         return $version;
     }
@@ -175,6 +175,30 @@ class VariableIndexTest extends TestCase
         [$count] = $this->rebuildDataset($this->version(3), [7 => 2]);
 
         $this->assertSame(3, $count);
+    }
+
+    public function test_resume_removes_a_dataset_that_is_no_longer_searchable(): void
+    {
+        $this->writer->shouldReceive('deleteDocumentsWhere')->once()->with(VariableIndex::collectionName(), 'dataset_id:=7');
+        $this->writer->shouldNotReceive('importDocuments');
+
+        [$count, $events] = $this->rebuildDataset($this->version(3, searchable: false), [7 => 3]);
+
+        $this->assertSame(0, $count);
+        $this->assertSame([['skipped', ['dataset_id' => 7, 'reason' => 'not searchable']]], $events);
+    }
+
+    public function test_resume_removes_a_dataset_that_no_longer_has_documents(): void
+    {
+        $version = $this->version(1);
+        $this->app->instance(DatasetService::class, tap(Mockery::mock(DatasetService::class), fn ($s) => $s
+            ->shouldReceive('getReconstructedMetadataEnvelope')->andReturn(['metadata' => []])));
+        $this->writer->shouldReceive('deleteDocumentsWhere')->once()->with(VariableIndex::collectionName(), 'dataset_id:=7');
+
+        [$count, $events] = $this->rebuildDataset($version, [7 => 3]);
+
+        $this->assertSame(0, $count);
+        $this->assertSame([['skipped', ['dataset_id' => 7, 'reason' => 'no variables']]], $events);
     }
 
     public function test_a_dataset_without_variables_is_skipped(): void

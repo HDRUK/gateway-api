@@ -82,6 +82,12 @@ return [
         // Cosine distance; lower is closer. 0.70 keeps "GHQ-12 total score"
         // for "mental health" but drops "employment status".
         'distance_threshold' => (float) env('TYPESENSE_VARIABLES_DISTANCE', 0.70),
+        // Typo tolerance for the keyword half of the hybrid search.
+        'num_typos'          => (int) env('TYPESENSE_VARIABLES_NUM_TYPOS', 1),
+        // Nearest neighbours the vector half considers before the distance cut-off.
+        'vector_candidates'  => (int) env('TYPESENSE_VARIABLES_VECTOR_CANDIDATES', 2000),
+        // Datasets one term can reach (Typesense caps per_page at 250).
+        'hits_per_term'      => (int) env('TYPESENSE_VARIABLES_HITS_PER_TERM', 250),
         'max_terms'          => 6,
         'max_datasets'       => 50,
         'per_dataset'        => 25,
@@ -100,6 +106,10 @@ return [
         'collection'         => 'metadata_summary',
         'model'              => env('TYPESENSE_SUMMARY_EMBEDDING_MODEL', 'ts/all-MiniLM-L12-v2'),
         'distance_threshold' => (float) env('TYPESENSE_SUMMARY_EMBEDDING_DISTANCE', 0.70),
+        'num_typos'          => (int) env('TYPESENSE_SUMMARY_EMBEDDING_NUM_TYPOS', 1),
+        'vector_candidates'  => (int) env('TYPESENSE_SUMMARY_EMBEDDING_VECTOR_CANDIDATES', 2000),
+        // Datasets one term can reach (Typesense caps per_page at 250).
+        'hits_per_term'      => (int) env('TYPESENSE_SUMMARY_EMBEDDING_HITS_PER_TERM', 250),
         'partners'           => '', //empty indexes every partner
         'max_terms'          => 6,
         'max_datasets'       => 50,

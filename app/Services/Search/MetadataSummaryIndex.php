@@ -90,6 +90,9 @@ class MetadataSummaryIndex implements EmbeddedDocumentIndex
         $fields = app(GwdmHandlerFactory::class)->resolve($envelope['gwdmVersion'] ?? $version->gwdm_version ?? '2.0')
             ->toSearchableFields($envelope);
 
+        // Fields shared by every document of the dataset, for filtering, faceting
+        // and display. Filters and facets need the same
+        // values as dataset search, and none of these is embedded.
         $base = [
             'dataset_id' => (string) $version->dataset_id,
             'datasetTitle' => (string) ($version->title ?: data_get($envelope, 'metadata.summary.title', '')),
@@ -114,6 +117,14 @@ class MetadataSummaryIndex implements EmbeddedDocumentIndex
         return $documents;
     }
 
+    /**
+     * The summary fields that become searchable text, one document each.
+     *
+     * This text is embedded, matched by keyword and returned as the match
+     * snippet, so it's cleaned first. Empty fields are left out.
+     *
+     * @return array<string, string>  text by field name
+     */
     private function fieldTexts(DatasetVersion $version, array $envelope, array $fields): array
     {
         $title = $this->clean((string) ($version->title ?: data_get($envelope, 'metadata.summary.title', '')));
@@ -147,6 +158,11 @@ class MetadataSummaryIndex implements EmbeddedDocumentIndex
         return implode(', ', $unique);
     }
 
+    /**
+     * Plain text for embedding and matching: HTML tags and entities removed,
+     * email addresses replaced with "[email removed]", markdown symbols
+     * turned into spaces, and whitespace removed.
+     */
     private function clean(string $text): string
     {
         $text = html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5);

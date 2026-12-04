@@ -63,6 +63,7 @@ class MetadataSummaryIndexTest extends TestCase
         ?string $title = 'Study',
         int $datasetId = 7,
         array $otherMetadata = [],
+        bool $searchable = true,
     ): DatasetVersion {
         $envelope = [
             'metadata' => ['summary' => $summary] + $otherMetadata
@@ -73,11 +74,11 @@ class MetadataSummaryIndexTest extends TestCase
         $this->app->instance(DatasetService::class, $service);
 
         $version = Mockery::mock(DatasetVersion::class)->makePartial();
-        $version->shouldReceive('shouldBeSearchable')->andReturn(true);
         $version->dataset_id = $datasetId;
         $version->version = 1;
         $version->title = $title;
         $version->setRelation('dataset', null);
+        $version->shouldReceive('shouldBeSearchable')->andReturn($searchable);
 
         return $version;
     }
@@ -179,6 +180,30 @@ class MetadataSummaryIndexTest extends TestCase
         [$count] = $this->rebuildDataset($this->version(), [7 => 2]);
 
         $this->assertSame(3, $count);
+    }
+    public function test_resume_removes_a_dataset_that_is_no_longer_searchable(): void
+    {
+        $this->writer->shouldReceive('deleteDocumentsWhere')->once()->with(MetadataSummaryIndex::collectionName(), 'dataset_id:=7');
+        $this->writer->shouldNotReceive('importDocuments');
+
+        [$count, $events] = $this->rebuildDataset($this->version(searchable: false), [7 => 3]);
+
+        $this->assertSame(0, $count);
+        $this->assertSame([['skipped', ['dataset_id' => 7, 'reason' => 'not searchable']]], $events);
+    }
+
+    public function test_resume_removes_a_dataset_that_no_longer_has_documents(): void
+    {
+        $version = $this->version();
+        $version->title = '';
+        $this->app->instance(DatasetService::class, tap(Mockery::mock(DatasetService::class), fn ($s) => $s
+            ->shouldReceive('getReconstructedMetadataEnvelope')->andReturn(['metadata' => []])));
+        $this->writer->shouldReceive('deleteDocumentsWhere')->once()->with(MetadataSummaryIndex::collectionName(), 'dataset_id:=7');
+
+        [$count, $events] = $this->rebuildDataset($version, [7 => 3]);
+
+        $this->assertSame(0, $count);
+        $this->assertSame([['skipped', ['dataset_id' => 7, 'reason' => 'no summary metadata']]], $events);
     }
 
     public function test_a_dataset_without_descriptive_metadata_is_skipped(): void

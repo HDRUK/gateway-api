@@ -187,6 +187,27 @@ class MetadataSummarySearchTest extends TestCase
         $this->assertStringContainsString('distance_threshold: 0.7', $searches[0]['vector_query']);
         $this->assertSame('dataset_id', $searches[0]['group_by']);
         $this->assertSame(5, $searches[0]['group_limit']);
+        $this->assertSame(1, $searches[0]['num_typos']);
+        $this->assertStringContainsString('k: 2000,', $searches[0]['vector_query']);
+        $this->assertSame(250, $searches[0]['per_page']);
+        $this->assertFalse($searches[0]['prefix']);
+    }
+
+    public function test_search_tuning_comes_from_config(): void
+    {
+        config([
+            'typesense.summary_embedding_config.num_typos' => 2,
+            'typesense.summary_embedding_config.vector_candidates' => 500,
+            'typesense.summary_embedding_config.hits_per_term' => 100,
+        ]);
+        $searches = null;
+        $service = $this->service([['grouped_hits' => []]], $searches);
+
+        $service->search(['asthma']);
+
+        $this->assertSame(2, $searches[0]['num_typos']);
+        $this->assertStringContainsString('k: 500,', $searches[0]['vector_query']);
+        $this->assertSame(100, $searches[0]['per_page']);
     }
 
     // --- Partner visibility -----------------------------------------------
