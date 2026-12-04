@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V2;
 use Auditor;
 use Config;
 use Exception;
+use App\Enums\DatasetOrigin;
 use App\Models\Dataset;
 use App\Models\Team;
 use App\Context\GwdmVersionContext;
@@ -387,14 +388,14 @@ class DatasetController extends Controller
         $this->checkAccess($input, $dataset->team_id, null, 'team', $request->header());
 
         try {
-            $team          = Team::where('id', $teamId)->first();
-            $versionNumber = $this->datasetService->updateV2(
+            $versionNumber = $this->datasetService->update(
                 dataset: $dataset,
+                team: Team::findOrFail($teamId),
                 input: $input,
                 userId: $userId,
-                teamId: $teamId,
-                createOrigin: $createOrigin,
-                team: $team,
+                origin: DatasetOrigin::from($createOrigin),
+                partnerContext: null,
+                targetGwdmVersion: $this->gwdmVersionContext->targetVersion(),
                 validateInput: $request->boolean('validate_input', true),
                 validateOutput: $request->boolean('validate_output', true),
             );

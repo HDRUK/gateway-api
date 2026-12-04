@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use Config;
 use App\Models\Dataset;
 use App\Services\Gwdm\SavedBy;
 use App\Enums\DatasetOrigin;
@@ -31,6 +32,7 @@ class DatasetVersionSchemaChangeTest extends TestCase
     public function setUp(): void
     {
         $this->commonSetUp();
+        Config::set('metadata.version_history', true);
     }
 
     private function service(): DatasetService
@@ -64,6 +66,7 @@ class DatasetVersionSchemaChangeTest extends TestCase
         $saveDraft = function (string $gwdmVersion, array $metadata) use ($datasetId, $user): DatasetVersion {
             $this->service()->update(
                 Dataset::findOrFail($datasetId),
+                Dataset::findOrFail($datasetId)->team,
                 ['metadata' => $metadata, 'status' => Dataset::STATUS_DRAFT],
                 $user->id,
                 DatasetOrigin::MANUAL,
@@ -124,6 +127,7 @@ class DatasetVersionSchemaChangeTest extends TestCase
         // --- v2 @ GWDM 2.0 : schema unchanged -> delta row ---
         $this->service()->update(
             Dataset::find($datasetId),
+            Dataset::find($datasetId)->team,
             ['metadata' => $metadata, 'status' => Dataset::STATUS_ACTIVE],
             $user->id,
             DatasetOrigin::MANUAL,
@@ -138,6 +142,7 @@ class DatasetVersionSchemaChangeTest extends TestCase
         // --- v3 @ GWDM 2.1 : schema change -> forced snapshot ---
         $this->service()->update(
             Dataset::find($datasetId),
+            Dataset::find($datasetId)->team,
             ['metadata' => $this->getMetadataV2p1(), 'status' => Dataset::STATUS_ACTIVE],
             $user->id,
             DatasetOrigin::MANUAL,
