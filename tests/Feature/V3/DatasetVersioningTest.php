@@ -45,6 +45,7 @@ class DatasetVersioningTest extends TestCase
     public function setUp(): void
     {
         $this->commonSetUp();
+        Config::set('metadata.version_history', true);
 
         Dataset::flushEventListeners();
         DatasetVersion::flushEventListeners();
