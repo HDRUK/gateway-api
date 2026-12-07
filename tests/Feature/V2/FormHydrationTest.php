@@ -232,9 +232,11 @@ class FormHydrationTest extends TestCase
     {
         [$teamId, $userId] = $this->createTeamAndUser();
         $datasetId = $this->createViaTeam($teamId, $userId, $this->declared('CRUK', '1.0.0'));
-        DatasetVersion::where('dataset_id', $datasetId)->update([
+        $version = $this->latestVersion($datasetId);
+        DatasetVersion::where('id', $version->id)->update([
             'source_schema_model' => null,
             'source_schema_version' => null,
+            'metadata' => json_encode(['schemaModel' => 'CRUK', 'schemaVersion' => '1.0.0', ...$version->metadata]),
         ]);
 
         $this->json('GET', $this->url($teamId) . '?dataset_id=' . $datasetId, [], $this->header)
