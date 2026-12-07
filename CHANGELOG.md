@@ -1,3 +1,21 @@
+## [2.60.0](https://github.com/HDRUK/gateway-api/compare/v2.59.0...v2.60.0) (2026-12-03)
+
+### ✨ Features
+
+* **GAT-9832:** Inclusion of new partner catalogue (#1955) ([ad2840c](https://github.com/HDRUK/gateway-api/commit/ad2840c8bca072baa6bc22e93fabb2407348be20)), closes [GAT-9832](undefinedGAT-9832)
+* **GAT-9898:** each dataset version records who saved it and where from ([485d9ad](https://github.com/HDRUK/gateway-api/commit/485d9ad696dff6b98f010661b282c14466b38280)), closes [GAT-9898](undefinedGAT-9898)
+* **GAT-9898:** V3 takes who saved a dataset and where from the login ([a7f99ae](https://github.com/HDRUK/gateway-api/commit/a7f99ae9bce29074ca605cb42591434c4e6b700b)), closes [GAT-9898](undefinedGAT-9898) [choose](undefinedose) [those](undefinedose)
+* **GAT-9898:** version history shows where each version came from ([7636eee](https://github.com/HDRUK/gateway-api/commit/7636eeee7e1e12bf525fdf6fddcb634994cad73b)), closes [GAT-9898](undefinedGAT-9898)
+* **GAT-9947:** #1 Begins to allow a variable param to be sent to sea… (#1947) ([a446052](https://github.com/HDRUK/gateway-api/commit/a44605298d15732e7093f11a9fe485b128423be8)), closes [GAT-9947](undefinedGAT-9947)
+* **GAT-9947:** #2 Implements a ton of fabricated demo data to test responsiveness of the combined search. (#1949) ([b88f5fd](https://github.com/HDRUK/gateway-api/commit/b88f5fd2815ec53e55eedf6422299ec2b42220e3)), closes [GAT-9947](undefinedGAT-9947)
+* **GAT-9950:** Adds a last used timestamp to applications table to r… (#1953) ([282b781](https://github.com/HDRUK/gateway-api/commit/282b781c9eb6ca34b28a9b21a3267701e0c7eee3)), closes [GAT-9950](undefinedGAT-9950)
+
+### 🐛 Bug Fixes
+
+* **DP-1299:** keep cohort admin permission when re-approving a request (#1954) ([96a234b](https://github.com/HDRUK/gateway-api/commit/96a234b06f97f44e372475f02aec27dc16c67838))
+* **GAT-9630:** stop the published date backfill running out of memory ([a9c6dfe](https://github.com/HDRUK/gateway-api/commit/a9c6dfe45b1e26d59db0da7825991ff473cf46e4)), closes [GAT-9630](undefinedGAT-9630)
+* **GAT-9949:** Fixes team contact point missing when creating a new c… (#1952) ([461764e](https://github.com/HDRUK/gateway-api/commit/461764e6c5a600cd32e79dfc25f1b5e2ec756f8f))
+
 ## [2.59.0](https://github.com/HDRUK/gateway-api/compare/v2.58.0...v2.59.0) (2026-11-26)
 
 ### ✨ Features
