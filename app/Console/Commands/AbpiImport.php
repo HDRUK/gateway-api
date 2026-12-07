@@ -25,7 +25,10 @@ use Ramsey\Uuid\Uuid;
  * x-partner-context: ABPI, whether or not RenderSchemaABPI is on.
  *
  * Each row's pid is derived from its resource name, so a second run skips rows
- * already imported rather than duplicating them. It never updates them.
+ * already imported rather than duplicating them. It never updates them: to
+ * load a new survey, delete the team's ABPI datasets and import again. A
+ * deleted dataset doesn't count as imported, so its row comes back as a new
+ * dataset with the same pid.
  *
  * --links takes a CSV of `name,dataset_id` pairing a resource name with the
  * existing Gateway dataset it describes (the "Also on the Gateway" link).
@@ -82,7 +85,7 @@ class AbpiImport extends Command
                 continue;
             }
 
-            if (Dataset::withTrashed()->where('pid', $pid)->exists()) {
+            if (Dataset::where('pid', $pid)->exists()) {
                 $this->line("Row {$line} ({$name}): already imported, skipped");
                 $skipped++;
                 continue;
