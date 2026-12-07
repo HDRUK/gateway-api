@@ -427,7 +427,7 @@ class DatasetService
         });
 
         $this->mapCoverage(['metadata' => $gwdm], $version);
-        $this->dispatchJobs($dataset, $version->id, $input['metadata']['metadata'], $input['status']);
+        $this->dispatchJobs($dataset, $version->id, $gwdm, $input['status']);
 
         return [
             'translated' => true,

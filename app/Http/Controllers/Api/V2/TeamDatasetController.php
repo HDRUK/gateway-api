@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V2;
 
+use App\Services\Gwdm\SavedBy;
 use App\Services\Gwdm\SourceSchema;
 use App\Enums\DatasetOrigin;
 use App\Enums\Partner;
@@ -21,7 +22,6 @@ use App\Http\Traits\TrimPayload;
 use App\Http\Traits\CheckAccess;
 use Illuminate\Http\JsonResponse;
 use App\Http\Controllers\Controller;
-use App\Http\Traits\MetadataOnboard;
 use App\Http\Traits\MetadataVersioning;
 use App\Models\Traits\ModelHelpers;
 use Maatwebsite\Excel\Facades\Excel;
@@ -33,7 +33,6 @@ use App\Http\Requests\V2\Dataset\GetDataset;
 use App\Http\Requests\V2\Dataset\DeleteDataset;
 use App\Http\Requests\V2\Dataset\EditTeamDataset;
 use App\Context\PartnerContext;
-use App\Services\Gwdm\GwdmMetadataHandler;
 use App\Services\OnboardingForm\DatasetActivationService;
 use Laravel\Pennant\Feature;
 use App\Http\Requests\V2\Dataset\CreateTeamDataset;
@@ -45,7 +44,6 @@ class TeamDatasetController extends Controller
 {
     use MetadataVersioning;
     use GetValueByPossibleKeys;
-    use MetadataOnboard;
     use CheckAccess;
     use ModelHelpers;
     use RequestTransformation;
@@ -54,7 +52,6 @@ class TeamDatasetController extends Controller
 
     public function __construct(
         private readonly PartnerContext $partnerContext,
-        private readonly GwdmMetadataHandler $gwdmHandler,
         private readonly DatasetActivationService $datasetActivationService,
         private readonly DatasetService $datasetService,
     ) {
@@ -496,7 +493,7 @@ class TeamDatasetController extends Controller
 
         try {
 
-            $team = Team::where('id', $teamId)->first()->toArray();
+            $team = Team::findOrFail($teamId);
 
             $input['metadata'] = $this->extractMetadata($input['metadata']);
 
@@ -513,19 +510,20 @@ class TeamDatasetController extends Controller
             $input['team_id'] = $teamId;
             $input['user_id'] = $jwtUser['id'] ?? $userId;
 
-            $metadataResult = $this->metadataOnboard(
-                $input,
-                $team,
-                $inputSchema,
-                $inputVersion,
-                $this->gwdmHandler,
-                $this->partnerContext->getPartner(),
+            $metadataResult = $this->datasetService->create(
+                input: $input,
+                team: $team,
+                savedBy: SavedBy::person($input['user_id'], DatasetOrigin::from($input['create_origin'])),
+                inputSchema: $inputSchema,
+                inputVersion: $inputVersion,
+                targetGwdmVersion: Config::get('metadata.GWDM.version'),
+                partnerContext: $this->partnerContext->getPartner(),
             );
 
             if ($metadataResult['translated']) {
                 Auditor::log([
                     'user_id' => isset($jwtUser['id']) ? (int) $jwtUser['id'] : $userId,
-                    'team_id' => $team['id'],
+                    'team_id' => $team->id,
                     'action_type' => 'CREATE',
                     'action_name' => class_basename($this) . '@' . __FUNCTION__,
                     'description' => 'Team Dataset ' . $metadataResult['dataset_id'] . ' with version ' .

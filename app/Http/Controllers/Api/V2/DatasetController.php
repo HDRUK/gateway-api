@@ -288,7 +288,7 @@ class DatasetController extends Controller
             $result = $this->datasetService->create(
                 input: $input,
                 team: $team,
-                savedBy: SavedBy::unknown(),
+                savedBy: SavedBy::person($jwtUser['id'] ?? $userId, DatasetOrigin::from($createOrigin)),
                 inputSchema: $request->query('input_schema'),
                 inputVersion: $request->query('input_version'),
                 targetGwdmVersion: $this->gwdmVersionContext->targetVersion(),
