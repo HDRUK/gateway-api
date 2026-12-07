@@ -34,9 +34,8 @@ class AbpiSurveyConverterTest extends TestCase
             'Therapeutic area' => 'Cardiovascular; metabolic',
             'Therapeutic area focus' => 'Type 2 diabetes, coronary heart disease and heart failure.',
             'Type(s) of biological sample collected' => 'Serum; plasma; whole blood (DNA)',
-            'Type(s) of clinical data' => 'Baseline questionnaire; anthropometry; blood biochemistry',
-            'Supplementary data available' => 'Information not available',
-            'Other (samples and data)' => 'Not applicable',
+            'Clinical and supplementary data' => 'Baseline questionnaire; anthropometry; blood biochemistry',
+            'Other (samples and data)' => 'Information not available',
             'Consent model' => 'Broad consent for future health research. [Inferred: from participant information sheet]',
             'Access model' => 'Application to the access committee; cost-recovery charges apply.',
             'Pharmaceutical industry accessibility' => 'Yes – commercial applicants accepted through the standard access route.',
@@ -66,9 +65,9 @@ class AbpiSurveyConverterTest extends TestCase
     {
         $record = $this->convert($this->exampleRow());
 
-        $this->assertArrayNotHasKey('supplementaryData', $record['diseaseAreaSamplesAndData']);
+        $this->assertArrayNotHasKey('other', $record['diseaseAreaSamplesAndData']);
         $this->assertContains(
-            ['field' => 'diseaseAreaSamplesAndData.supplementaryData', 'reason' => 'not provided'],
+            ['field' => 'diseaseAreaSamplesAndData.other', 'reason' => 'not provided'],
             $record['missingValues']
         );
         $this->assertContains(
@@ -156,6 +155,29 @@ class AbpiSurveyConverterTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('Links');
         $this->convert($row);
+    }
+
+    public function test_a_spreadsheet_with_the_old_separate_clinical_and_supplementary_columns_is_rejected(): void
+    {
+        $row = $this->exampleRow();
+        unset($row['Clinical and supplementary data']);
+        $row['Type(s) of clinical data'] = 'Baseline questionnaire';
+        $row['Supplementary data available'] = 'Genotyping';
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Clinical and supplementary data');
+        $this->convert($row);
+    }
+
+    public function test_clinical_and_supplementary_data_is_one_field(): void
+    {
+        $row = $this->exampleRow();
+        $row['Clinical and supplementary data'] = 'Questionnaires; blood biochemistry; genome-wide genotyping';
+
+        $area = $this->convert($row)['diseaseAreaSamplesAndData'];
+
+        $this->assertSame('Questionnaires; blood biochemistry; genome-wide genotyping', $area['clinicalDataTypes']);
+        $this->assertArrayNotHasKey('supplementaryData', $area);
     }
 
     public function test_a_link_that_is_not_a_web_address_is_rejected(): void
