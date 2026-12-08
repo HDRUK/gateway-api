@@ -104,9 +104,9 @@ return [
     'summary_embedding_config' => [
         'enabled'            => env('TYPESENSE_SUMMARY_EMBEDDING_ENABLED', false),
         'collection'         => 'metadata_summary',
-        'model'              => env('TYPESENSE_SUMMARY_EMBEDDING_MODEL', 'ts/all-MiniLM-L12-v2'),
-        'distance_threshold' => (float) env('TYPESENSE_SUMMARY_EMBEDDING_DISTANCE', 0.70),
-        'num_typos'          => (int) env('TYPESENSE_SUMMARY_EMBEDDING_NUM_TYPOS', 1),
+        'model'              => env('TYPESENSE_SUMMARY_EMBEDDING_MODEL', 'ts/gte-small'),
+        'distance_threshold' => (float) env('TYPESENSE_SUMMARY_EMBEDDING_DISTANCE', 0.19),
+        'num_typos'          => (int) env('TYPESENSE_SUMMARY_EMBEDDING_NUM_TYPOS', 2),
         'vector_candidates'  => (int) env('TYPESENSE_SUMMARY_EMBEDDING_VECTOR_CANDIDATES', 2000),
         // Datasets one term can reach (Typesense caps per_page at 250).
         'hits_per_term'      => (int) env('TYPESENSE_SUMMARY_EMBEDDING_HITS_PER_TERM', 250),

@@ -38,6 +38,14 @@ trait SearchesEmbeddedDocuments
     abstract protected function matchFields(array $document): array;
 
     /**
+     * Typesense exclude_fields: fields left out of each hit.
+     */
+    protected function excludeFields(): string
+    {
+        return 'embedding';
+    }
+
+    /**
      * @param  string[]  $terms
      * @param  int[]|null  $datasetIds
      */
@@ -141,7 +149,7 @@ trait SearchesEmbeddedDocuments
             'collection' => $this->indexCollection(),
             'q' => $term,
             'query_by' => $this->queryBy(),
-            'exclude_fields' => 'embedding',
+            'exclude_fields' => $this->excludeFields(),
             'filter_by' => $filter,
             'vector_query' => "embedding:([], k: {$candidates}, distance_threshold: {$threshold})",
             // Not drop_tokens_threshold: 0 - with no keyword hits it empties

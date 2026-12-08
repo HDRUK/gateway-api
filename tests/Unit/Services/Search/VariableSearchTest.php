@@ -69,6 +69,16 @@ class VariableSearchTest extends TestCase
         $this->assertSame('dataset_id', $searches[0]['group_by']);
     }
 
+    public function test_variable_hits_still_leave_out_only_the_embedding(): void
+    {
+        $searches = null;
+        $service = $this->service([['grouped_hits' => []]], $searches);
+
+        $service->search(['blood pressure']);
+
+        $this->assertSame('embedding', $searches[0]['exclude_fields']);
+    }
+
     public function test_a_match_carries_the_variable_fields(): void
     {
         $service = $this->service([

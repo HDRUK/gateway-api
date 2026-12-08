@@ -106,7 +106,33 @@ class MetadataSummarySearchTest extends TestCase
         $this->assertCount(2, $searches);
         $this->assertSame(['childhood asthma', 'air pollution'], array_column($searches, 'q'));
         $this->assertSame(MetadataSummaryIndex::collectionName(), $searches[0]['collection']);
-        $this->assertSame('text,embedding', $searches[0]['query_by']);
+        $this->assertSame(
+            'text,publisherName,structuralTableNames,structuralColumnNames,structuralColumnDescriptions,embedding',
+            $searches[0]['query_by'],
+        );
+    }
+
+    public function test_hits_leave_out_the_embedding_and_the_structural_lists(): void
+    {
+        $searches = null;
+        $service = $this->service([['grouped_hits' => []]], $searches);
+
+        $service->search(['asthma']);
+
+        $this->assertSame(
+            'embedding,structuralTableNames,structuralColumnNames,structuralColumnDescriptions',
+            $searches[0]['exclude_fields'],
+        );
+    }
+
+    public function test_summary_search_allows_two_typos_by_default(): void
+    {
+        $searches = null;
+        $service = $this->service([['grouped_hits' => []]], $searches);
+
+        $service->search(['asthma']);
+
+        $this->assertSame(2, $searches[0]['num_typos']);
     }
 
     public function test_each_index_has_its_own_collection(): void

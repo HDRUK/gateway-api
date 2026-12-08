@@ -59,6 +59,11 @@ class MetadataSummaryIndex implements EmbeddedDocumentIndex
                 ['name' => 'populationSize', 'type' => 'int32', 'optional' => true],
                 ['name' => 'inPipeline', 'type' => 'string', 'optional' => true, 'facet' => true],
 
+                // Matched by words only (MetadataSummarySearch::queryBy), not embedded,
+                ['name' => 'structuralTableNames', 'type' => 'string[]', 'optional' => true],
+                ['name' => 'structuralColumnNames', 'type' => 'string[]', 'optional' => true],
+                ['name' => 'structuralColumnDescriptions', 'type' => 'string[]', 'optional' => true],
+
                 ['name' => 'field',              'type' => 'string',   'facet' => true],
                 ['name' => 'text',               'type' => 'string'],
 
@@ -90,9 +95,9 @@ class MetadataSummaryIndex implements EmbeddedDocumentIndex
         $fields = app(GwdmHandlerFactory::class)->resolve($envelope['gwdmVersion'] ?? $version->gwdm_version ?? '2.0')
             ->toSearchableFields($envelope);
 
-        // Fields shared by every document of the dataset, for filtering, faceting
-        // and display. Filters and facets need the same
-        // values as dataset search, and none of these is embedded.
+        // Fields shared by every document of the dataset, for filtering, faceting,
+        // display and word matching. Filters and facets need the same values as
+        // dataset search, and none of these is embedded.
         $base = [
             'dataset_id' => (string) $version->dataset_id,
             'datasetTitle' => (string) ($version->title ?: data_get($envelope, 'metadata.summary.title', '')),
@@ -103,6 +108,9 @@ class MetadataSummaryIndex implements EmbeddedDocumentIndex
             'datasetSubType' => array_values((array) ($fields['dataSubType'] ?? [])),
             'populationSize' => (int) ($fields['populationSize'] ?? -1),
             'inPipeline' => (string) data_get($envelope, 'metadata.summary.inPipeline', ''),
+            'structuralTableNames' => array_values((array) ($fields['structuralTableNames'] ?? [])),
+            'structuralColumnNames' => array_values((array) ($fields['structuralColumnNames'] ?? [])),
+            'structuralColumnDescriptions' => array_values((array) ($fields['structuralColumnDescriptions'] ?? [])),
         ];
 
         $documents = [];

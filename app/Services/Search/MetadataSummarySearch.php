@@ -30,9 +30,18 @@ class MetadataSummarySearch
         return MetadataSummaryIndex::collectionName();
     }
 
+    /**
+     * Summary text, then publisher and structural metadata by words only, then meaning.
+     */
     protected function queryBy(): string
     {
-        return 'text,embedding';
+        return 'text,publisherName,structuralTableNames,structuralColumnNames,structuralColumnDescriptions,embedding';
+    }
+
+    /** The structural lists are only matched on. */
+    protected function excludeFields(): string
+    {
+        return 'embedding,structuralTableNames,structuralColumnNames,structuralColumnDescriptions';
     }
 
     protected function matchFields(array $document): array

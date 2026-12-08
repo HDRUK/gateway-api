@@ -159,4 +159,48 @@ class MetadataSummaryIndexTest extends TestCase
             $this->assertSame('HDRUK', $doc['partnerContext']);
         }
     }
+
+    public function test_every_document_carries_the_structural_lists(): void
+    {
+        $documents = $this->index->documentsFor($this->version(
+            summary: ['abstract' => 'An abstract.', 'keywords' => 'asthma'],
+            otherMetadata: ['structuralMetadata' => [[
+                'name' => 'maternity_episodes',
+                'columns' => [
+                    ['name' => 'TOWNSEND_2011_QUINTILE', 'description' => 'Townsend deprivation quintile'],
+                    ['name' => 'birth_weight', 'description' => ''],
+                ],
+            ]]],
+        ));
+
+        $this->assertCount(3, $documents); // title, keywords, abstract
+        foreach ($documents as $doc) {
+            $this->assertSame(['maternity_episodes'], $doc['structuralTableNames']);
+            $this->assertSame(['TOWNSEND_2011_QUINTILE', 'birth_weight'], $doc['structuralColumnNames']);
+            $this->assertSame(['Townsend deprivation quintile'], $doc['structuralColumnDescriptions']);
+        }
+    }
+
+    public function test_structural_metadata_never_becomes_its_own_document(): void
+    {
+        // Words only: the lists ride on the summary documents, and no
+        // "columns" document is embedded.
+        $documents = collect($this->index->documentsFor($this->version(
+            summary: ['abstract' => 'An abstract.'],
+            otherMetadata: ['structuralMetadata' => [['name' => 't', 'columns' => [['name' => 'c']]]]],
+        )));
+
+        $this->assertSame(['title', 'abstract'], $documents->pluck('field')->all());
+    }
+
+    public function test_the_structural_lists_are_searchable_but_not_embedded(): void
+    {
+        $fields = collect($this->index->schema()['fields'])->keyBy('name');
+
+        foreach (['structuralTableNames', 'structuralColumnNames', 'structuralColumnDescriptions'] as $name) {
+            $this->assertSame('string[]', $fields[$name]['type']);
+            $this->assertTrue($fields[$name]['optional']);
+        }
+        $this->assertSame(['text'], $fields['embedding']['embed']['from']);
+    }
 }
