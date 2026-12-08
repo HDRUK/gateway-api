@@ -186,7 +186,7 @@ trait GatewayMetadataIngestionTrait
                 'pid' => $pid,
             ];
 
-            $result = $gmi->storeMetadata($input, $handler);
+            $gmi->storeMetadata($input, $handler);
 
             FederationJobRun::recordDatasetOutcome($gmi->getTeam(), $federation->id, $pid, $jobUuid, 'CREATED', FederationJobRunStatus::SUCCEEDED, $attempts);
 

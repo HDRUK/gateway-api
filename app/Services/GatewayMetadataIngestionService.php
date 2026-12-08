@@ -35,7 +35,7 @@ class GatewayMetadataIngestionService
         return $this;
     }
 
-    public function storeMetadata($input, GwdmMetadataHandler $handler): mixed
+    public function storeMetadata($input, GwdmMetadataHandler $handler): void
     {
         $metadataResult = $this->metadataOnboard(
             $input,
@@ -47,12 +47,9 @@ class GatewayMetadataIngestionService
             sourceSchema: SourceSchema::gmi(),
         );
 
-        if ($metadataResult['translated']) {
-            return true;
+        if (! $metadataResult['translated']) {
+            throw new Exception('metadata cannot be validated');
         }
-
-
-        throw new Exception('metadata cannot be validated');
     }
 
     public function getActiveFederations(): Collection
