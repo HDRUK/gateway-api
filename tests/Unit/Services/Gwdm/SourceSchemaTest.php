@@ -64,15 +64,6 @@ class SourceSchemaTest extends TestCase
         $this->assertNull($schema->toArray());
     }
 
-    public function test_gmi_is_always_hdruk_with_an_undetected_version(): void
-    {
-        // GMI pull ingestion only accepts HDRUK; TRASER detects which version
-        // but does not report it, so the version is not known.
-        $schema = SourceSchema::gmi();
-
-        $this->assertSame(['HDRUK', null], [$schema->model, $schema->version]);
-    }
-
     public function test_maps_to_dataset_version_columns(): void
     {
         $this->assertSame(

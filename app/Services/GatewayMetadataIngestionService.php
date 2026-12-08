@@ -35,7 +35,7 @@ class GatewayMetadataIngestionService
         return $this;
     }
 
-    public function storeMetadata($input, GwdmMetadataHandler $handler): void
+    public function storeMetadata($input, GwdmMetadataHandler $handler, SourceSchema $sourceSchema): void
     {
         $metadataResult = $this->metadataOnboard(
             $input,
@@ -43,8 +43,7 @@ class GatewayMetadataIngestionService
             null,
             null,
             $handler,
-            // GMI pull ingestion is HDRUK-only.
-            sourceSchema: SourceSchema::gmi(),
+            sourceSchema: $sourceSchema,
         );
 
         if (! $metadataResult['translated']) {

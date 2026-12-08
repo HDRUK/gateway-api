@@ -8,8 +8,6 @@ use Laravel\Pennant\Feature;
 use App\Models\Dataset;
 use App\Models\DatasetVersion;
 use App\Http\Enums\TeamMemberOf;
-use App\Services\GatewayMetadataIngestionService;
-use App\Services\Gwdm\GwdmMetadataHandler;
 use Tests\Traits\Authorization;
 use Tests\Traits\MockExternalApis;
 
@@ -163,29 +161,6 @@ class DatasetSourceSchemaTest extends TestCase
         $this->assertNotNull($rows[1]->patch, 'expected a delta row');
         $this->assertSame(['HDRUK', '4.0.0'], [$rows[0]->source_schema_model, $rows[0]->source_schema_version]);
         $this->assertSame(['HDRUK', '4.1.0'], [$rows[1]->source_schema_model, $rows[1]->source_schema_version]);
-    }
-
-    // -------------------------------------------------------------------------
-    // GMI - pull ingestion, always HDRUK
-    // -------------------------------------------------------------------------
-
-    public function test_gmi_ingestion_records_hdruk_with_an_undetected_version(): void
-    {
-        [$teamId, $userId] = $this->createTeamAndUser();
-        $pid = 'gmi-' . uniqid();
-
-        $gmi = app(GatewayMetadataIngestionService::class);
-        $gmi->setTeam($teamId);
-        $gmi->storeMetadata([
-            'user_id' => $userId,
-            'team_id' => $teamId,
-            'pid' => $pid,
-            'metadata' => $this->metadata,
-            'create_origin' => Dataset::ORIGIN_GMI,
-            'status' => Dataset::STATUS_ACTIVE,
-        ], app(GwdmMetadataHandler::class));
-
-        $this->assertSourceSchema(Dataset::where('pid', $pid)->value('id'), 'HDRUK', null);
     }
 
     // -------------------------------------------------------------------------

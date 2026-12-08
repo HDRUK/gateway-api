@@ -41,7 +41,7 @@ class CRUKDatasetVersionSeeder extends Seeder
                 // TRASER can translate; GMI pull ingestion is HDRUK-only.
                 ...(
                     $dataset->create_origin === Dataset::ORIGIN_GMI
-                    ? SourceSchema::gmi()
+                    ? SourceSchema::declared('HDRUK', null)
                     : SourceSchema::declared(self::CRUK_SCHEMA_MODEL, self::CRUK_SCHEMA_VERSION)
                 )->toColumns(),
                 'dataset_id' => $dataset->id,
