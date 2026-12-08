@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Context\PartnerContext;
 use App\Http\Traits\DatasetFetch;
 use App\Models\Traits\EntityCounter;
 use App\Models\Traits\SortManager;
@@ -41,6 +42,7 @@ use Illuminate\Notifications\Notifiable;
  *     example="ACTIVE"
  *   ),
  *   @OA\Property(property="team_id", type="integer", nullable=true),
+ *   @OA\Property(property="partner_context", type="string", example="HDRUK"),
  *   @OA\Property(property="created_at", type="string", format="date-time", example="2024-01-15T10:30:00Z"),
  *   @OA\Property(property="updated_at", type="string", format="date-time", example="2024-06-01T08:00:00Z"),
  * )
@@ -89,6 +91,7 @@ class Tool extends BaseTypesenseModel
         'any_dataset',
         'status',
         'team_id',
+        'partner_context',
     ];
 
     /**
@@ -238,6 +241,21 @@ class Tool extends BaseTypesenseModel
      * AdminSearchController's eligibleCount). SoftDeletes' own global scope
      * already excludes deleted_at, so only the status check is needed here.
      */
+    /**
+     * Restrict to tools visible in the given partner context.
+     * See PartnerContext::readableContextsFor() for the HDRUK flag rules;
+     * other contexts are isolated. A null context applies no restriction.
+     */
+    public function scopeForPartnerContext(Builder $query, ?string $partnerContext): Builder
+    {
+        $readable = $partnerContext ? PartnerContext::readableContextsFor($partnerContext) : null;
+
+        return $query->when(
+            $readable !== null,
+            fn ($q) => $q->whereIn('partner_context', $readable)
+        );
+    }
+
     public function scopeIndexEligible(Builder $query): Builder
     {
         return $query->where('status', self::STATUS_ACTIVE);
@@ -263,6 +281,7 @@ class Tool extends BaseTypesenseModel
             'programmingLanguages'  => $this->programmingLanguages->pluck('name')->all(),
             'typeCategory'          => $this->typeCategory->pluck('name')->all(),
             'status'                => $this->status,
+            'partnerContext'        => $this->partner_context ?? 'HDRUK',
         ];
     }
 
@@ -288,6 +307,7 @@ class Tool extends BaseTypesenseModel
                 [ 'name' => 'programmingLanguages',  'type' => 'string[]', 'facet' => true, 'optional' => true, ],
                 [ 'name' => 'typeCategory',          'type' => 'string[]', 'facet' => true, 'optional' => true, ],
                 [ 'name' => 'status',                'type' => 'string', ],
+                [ 'name' => 'partnerContext',        'type' => 'string', 'optional' => true, ],
             ],
         ];
     }

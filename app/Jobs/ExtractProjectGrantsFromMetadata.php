@@ -76,7 +76,7 @@ class ExtractProjectGrantsFromMetadata implements ShouldQueue
             return;
         }
 
-        $dataset = Dataset::where('id', $datasetVersion->dataset_id)->select(['id', 'pid', 'user_id', 'team_id'])->first();
+        $dataset = Dataset::where('id', $datasetVersion->dataset_id)->select(['id', 'pid', 'user_id', 'team_id', 'partner_context'])->first();
         if (is_null($dataset)) {
             \Log::warning('ExtractProjectGrantsFromMetadata :: Dataset not found.', $this->loggingContext);
             return;
@@ -132,12 +132,14 @@ class ExtractProjectGrantsFromMetadata implements ShouldQueue
             [
                 'user_id' => $datasetUserId,
                 'team_id' => $datasetTeamId,
+                'partner_context' => $dataset->partner_context ?? 'HDRUK',
             ]
         );
 
         $projectGrant->update([
             'user_id' => $datasetUserId,
             'team_id' => $datasetTeamId,
+            'partner_context' => $dataset->partner_context ?? 'HDRUK',
         ]);
 
         $projectGrantVersion = ProjectGrantVersion::updateOrCreate(

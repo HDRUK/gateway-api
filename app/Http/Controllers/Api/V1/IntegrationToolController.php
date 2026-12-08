@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Context\PartnerContext;
 use Config;
 use Auditor;
 use Exception;
@@ -55,7 +56,7 @@ class IntegrationToolController extends Controller
         try {
             $applicationOverrideDefaultValues = $this->injectApplicationDatasetDefaults($request->header());
 
-            $tools = Tool::with(['user', 'tag', 'team', 'license', 'publications', 'durs'])
+            $tools = Tool::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->with(['user', 'tag', 'team', 'license', 'publications', 'durs'])
                 ->where('enabled', 1)
                 ->paginate(Config::get('constants.per_page'), ['*'], 'page');
 
@@ -271,6 +272,7 @@ class IntegrationToolController extends Controller
                 'user_id' => $userId,
                 'enabled' => $input['enabled'],
                 'team_id' => $teamId,
+                'partner_context' => app(PartnerContext::class)->getPartner(),
             ]);
 
             $this->insertToolHasTag($input['tag'], (int) $tool->id);
@@ -435,7 +437,7 @@ class IntegrationToolController extends Controller
             $array['user_id'] = $userId;
             $array['team_id'] = $teamId;
 
-            Tool::withTrashed()->where('id', $id)
+            Tool::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->withTrashed()->where('id', $id)
                 ->where('id', $id)
                 ->update($array);
 
@@ -605,7 +607,7 @@ class IntegrationToolController extends Controller
 
             $array['team_id'] = $teamId;
 
-            Tool::withTrashed()->where('id', $id)
+            Tool::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->withTrashed()->where('id', $id)
                 ->where('id', $id)
                 ->update($array);
             $userIdFinal = array_key_exists('user_id', $input) ? $input['user_id'] : $userId;
@@ -729,7 +731,7 @@ class IntegrationToolController extends Controller
             $userId = (isset($input['user_id']) ? $input['user_id'] : null);
             $this->overrideUserId($userId, $request->header());
 
-            $tool = Tool::where('id', $id)
+            $tool = Tool::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where('id', $id)
                 ->delete();
 
             if ($tool) {
@@ -771,7 +773,7 @@ class IntegrationToolController extends Controller
 
     private function getToolById(int $toolId)
     {
-        $tool = Tool::with([
+        $tool = Tool::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->with([
             'user',
             'tag',
             'team',

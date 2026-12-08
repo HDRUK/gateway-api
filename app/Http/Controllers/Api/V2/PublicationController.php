@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api\V2;
 use Config;
 use Auditor;
 use Exception;
+use App\Context\PartnerContext;
+use App\Exceptions\NotFoundException;
 use App\Models\Publication;
 use Illuminate\Http\Request;
 use App\Http\Traits\CheckAccess;
@@ -74,7 +76,7 @@ class PublicationController extends Controller
             $perPage = request('per_page', Config::get('constants.per_page'));
             $withRelated = $request->boolean('with_related', true);
 
-            $publications = Publication::where(
+            $publications = Publication::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where(
                 'status',
                 '=',
                 'ACTIVE'
@@ -173,6 +175,8 @@ class PublicationController extends Controller
                 'message' => Config::get('statuscodes.STATUS_OK.message'),
                 'data' => $publication,
             ], Config::get('statuscodes.STATUS_OK.code'));
+        } catch (NotFoundException $e) {
+            return response()->json(['message' => 'not found'], 404);
         } catch (Exception $e) {
             Auditor::log([
                 'action_type' => 'EXCEPTION',

@@ -17,6 +17,7 @@ class ProjectGrantResource extends JsonResource
             'user_id' => $grant->user_id,
             'team_id' => $grant->team_id,
             'pid' => $grant->pid,
+            'partner_context' => $grant->partner_context,
             'datasets' => $this->whenLoaded('datasets'),
             'versions' => ProjectGrantVersionResource::collection($this->whenLoaded('versions')),
             'latest_version' => $this->when(

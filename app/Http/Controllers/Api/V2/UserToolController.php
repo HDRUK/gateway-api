@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V2;
 
+use App\Context\PartnerContext;
 use Config;
 use Auditor;
 use Exception;
@@ -92,7 +93,7 @@ class UserToolController extends Controller
             $filterTitle = request('title', null);
 
             // Perform query for the matching tools with filters, sorting, and pagination
-            $tools = Tool::where([
+            $tools = Tool::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where([
                 'user_id' => $userId,
                 'status' => strtoupper($status),
             ])
@@ -188,7 +189,7 @@ class UserToolController extends Controller
         $this->checkAccess($request->all(), null, $userId, 'user');
 
         try {
-            $counts = Tool::where('user_id', $userId)->applyCount();
+            $counts = Tool::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where('user_id', $userId)->applyCount();
 
             Auditor::log([
                 'action_type' => 'GET',
@@ -437,6 +438,7 @@ class UserToolController extends Controller
             $array = $this->checkEditArray($input, $arrayKeys);
             $array['name'] = formatCleanInput($input['name']);
             $array['user_id'] = $userId;
+            $array['partner_context'] = app(PartnerContext::class)->getPartner();
 
             $tool = Tool::create($array);
             $toolId = $tool->id;
@@ -597,7 +599,7 @@ class UserToolController extends Controller
     {
         $input = $request->all();
         $jwtUser = $request->jwtUser();
-        $initTool = Tool::where('id', $id)->first();
+        $initTool = Tool::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where('id', $id)->first();
         if (!$initTool) {
             throw new NotFoundException();
         }
@@ -637,7 +639,7 @@ class UserToolController extends Controller
                 $array['status'] = Tool::STATUS_DRAFT;
             }
 
-            Tool::where([
+            Tool::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where([
                 'id' => $id,
             ])->first()->update($array);
 
@@ -807,7 +809,7 @@ class UserToolController extends Controller
     {
         $input = $request->all();
         $jwtUser = $request->jwtUser();
-        $initTool = Tool::where('id', $id)->first();
+        $initTool = Tool::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where('id', $id)->first();
         if (!$initTool) {
             throw new NotFoundException();
         }
@@ -838,9 +840,9 @@ class UserToolController extends Controller
                 $array['name'] = formatCleanInput($input['name']);
             }
             $array['user_id'] = $userId;
-            $initTool = Tool::where('id', $id)->first();
+            $initTool = Tool::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where('id', $id)->first();
 
-            Tool::where([
+            Tool::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where([
                 'id' => $id,
             ])->update($array);
 
@@ -968,7 +970,7 @@ class UserToolController extends Controller
     {
         $input = $request->all();
         $jwtUser = $request->jwtUser();
-        $tool = Tool::where('id', $id)->first();
+        $tool = Tool::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where('id', $id)->first();
         if (!$tool) {
             throw new NotFoundException();
         }
@@ -986,7 +988,7 @@ class UserToolController extends Controller
             PublicationHasTool::where('tool_id', $id)->delete();
             DurHasTool::where('tool_id', $id)->delete();
             CollectionHasTool::where('tool_id', $id)->delete();
-            Tool::where('id', $id)->delete();
+            Tool::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where('id', $id)->delete();
 
             Auditor::log([
                 'user_id' => $userId,

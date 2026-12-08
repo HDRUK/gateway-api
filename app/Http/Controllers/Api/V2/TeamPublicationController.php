@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V2;
 
+use App\Context\PartnerContext;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\UnauthorizedException;
 use App\Http\Controllers\Controller;
@@ -103,7 +104,7 @@ class TeamPublicationController extends Controller
             $paperTitle = $request->query('paper_title', null);
             $perPage = request('per_page', Config::get('constants.per_page'));
 
-            $publications = Publication::where([
+            $publications = Publication::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where([
                     'team_id' => $teamId,
                     'status' => strtoupper($status),
                 ])
@@ -191,7 +192,7 @@ class TeamPublicationController extends Controller
         $this->checkAccess($request->all(), $teamId, null, 'team');
 
         try {
-            $counts = Publication::where('team_id', $teamId)->applyCount();
+            $counts = Publication::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where('team_id', $teamId)->applyCount();
 
             Auditor::log([
                 'action_type' => 'GET',
@@ -278,7 +279,7 @@ class TeamPublicationController extends Controller
         $this->checkAccess($request->all(), $teamId, null, 'team');
 
         try {
-            $publication = Publication::where([
+            $publication = Publication::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where([
                                 'team_id' => $teamId,
                                 'id' => $id,
                             ])
@@ -419,6 +420,7 @@ class TeamPublicationController extends Controller
                 'owner_id' => (int)$jwtUser['id'],
                 'status' => $request['status'],
                 'first_publication_date' => array_key_exists('first_publication_date', $input) ? $input['first_publication_date'] : null,
+                'partner_context' => app(PartnerContext::class)->getPartner(),
             ]);
             $publicationId = (int)$publication->id;
 
@@ -559,7 +561,7 @@ class TeamPublicationController extends Controller
     {
         $input = $request->all();
         $jwtUser = $request->jwtUser();
-        $initPublication = Publication::where('id', $id)->first();
+        $initPublication = Publication::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where('id', $id)->first();
         if (!$initPublication) {
             throw new NotFoundException();
         }
@@ -569,7 +571,7 @@ class TeamPublicationController extends Controller
         }
 
         try {
-            Publication::where('id', $id)->first()->update([
+            Publication::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where('id', $id)->first()->update([
                 'paper_title' => $input['paper_title'],
                 'authors' => $input['authors'],
                 'year_of_publication' => $input['year_of_publication'],
@@ -721,7 +723,7 @@ class TeamPublicationController extends Controller
     {
         $input = $request->all();
         $jwtUser = $request->jwtUser();
-        $initPublication = Publication::where('id', $id)->first();
+        $initPublication = Publication::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where('id', $id)->first();
         if (!$initPublication) {
             throw new NotFoundException();
         }
@@ -746,7 +748,7 @@ class TeamPublicationController extends Controller
             $array = $this->checkEditArray($input, $arrayKeys);
             $arrayKeys['team_id'] = $teamId;
 
-            Publication::where('id', $id)->first()->update($array);
+            Publication::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where('id', $id)->first()->update($array);
 
             if (array_key_exists('datasets', $input)) {
                 $datasets = $input['datasets'];
@@ -862,7 +864,7 @@ class TeamPublicationController extends Controller
     {
         $input = $request->all();
         $jwtUser = $request->jwtUser();
-        $publication = Publication::where('id', $id)->first();
+        $publication = Publication::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where('id', $id)->first();
         if (!$publication) {
             throw new NotFoundException();
         }
@@ -878,7 +880,7 @@ class TeamPublicationController extends Controller
             CollectionHasPublication::where(['publication_id' => $id])->delete();
             PublicationHasKeyword::where(['publication_id' => $id])->delete();
 
-            Publication::where(['id' => $id])->first()->delete();
+            Publication::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where(['id' => $id])->first()->delete();
 
             Auditor::log([
                 'user_id' => (int)$jwtUser['id'],
