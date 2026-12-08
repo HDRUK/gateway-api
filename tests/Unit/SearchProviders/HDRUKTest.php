@@ -1303,4 +1303,105 @@ class HDRUKTest extends TestCase
 
         Log::shouldHaveReceived('warning')->once();
     }
+
+    // --- highlights: the semantic main query has no words to highlight -----
+
+    private function invokeWithKeywordHighlights(array $hits, string $query, TypesenseService $service): array
+    {
+        $this->app->instance(TypesenseService::class, $service);
+        $method = new \ReflectionMethod(HDRUK::class, 'withKeywordHighlights');
+        $method->setAccessible(true);
+
+        return $method->invoke(new HDRUK(), $hits, $query, new DatasetVersion());
+    }
+
+    /** A Typesense service whose main multiSearch returns $hits on page 1. */
+    private function typesenseReturningPage(array $hits): TypesenseService
+    {
+        $mockService = Mockery::mock(TypesenseService::class);
+        $mockService->shouldReceive('multiSearch')
+            ->once()
+            ->andReturnUsing(fn ($searches) => [
+                'results' => array_merge(
+                    [['found' => count($hits), 'hits' => $hits, 'facet_counts' => []]],
+                    array_fill(0, count($searches) - 1, ['found' => 0, 'hits' => [], 'facet_counts' => []]),
+                ),
+            ]);
+
+        return $mockService;
+    }
+
+    public function test_page_hits_get_todays_keyword_highlights(): void
+    {
+        $service = Mockery::mock(TypesenseService::class);
+        $service->shouldReceive('rawSearch')
+            ->once()
+            ->with(Mockery::any(), 'asthma', Mockery::on(fn ($params) =>
+                $params['filter_by'] === 'dataset_id:=[7,3]'
+                && $params['per_page'] === 2
+                && $params['highlight_fields'] === 'abstract,description'))
+            ->andReturn(['hits' => [
+                ['document' => ['dataset_id' => '7'],
+                 'highlight' => ['abstract' => ['snippet' => 'childhood <em>asthma</em>']]],
+            ]]);
+
+        $hits = $this->invokeWithKeywordHighlights([
+            ['document' => ['dataset_id' => '7'], 'highlight' => []],
+            ['document' => ['dataset_id' => '3'], 'highlight' => []],
+        ], 'asthma', $service);
+
+        $this->assertSame(['abstract' => ['snippet' => 'childhood <em>asthma</em>']], $hits[0]['highlight']);
+        $this->assertSame([], $hits[1]['highlight']); // matched by meaning only
+    }
+
+    public function test_a_failing_highlight_query_keeps_the_results(): void
+    {
+        $service = Mockery::mock(TypesenseService::class);
+        $service->shouldReceive('rawSearch')->andThrow(new \RuntimeException('down'));
+
+        $hits = $this->invokeWithKeywordHighlights([['document' => ['dataset_id' => '7']]], 'asthma', $service);
+
+        $this->assertCount(1, $hits);
+    }
+
+    public function test_no_hits_means_no_highlight_query(): void
+    {
+        $service = Mockery::mock(TypesenseService::class);
+        $service->shouldNotReceive('rawSearch');
+
+        $this->assertSame([], $this->invokeWithKeywordHighlights([], 'asthma', $service));
+    }
+
+    public function test_a_semantic_search_asks_for_highlights_for_its_page(): void
+    {
+        // Wiring: searchViaTypesense() must call the highlight query with the
+        // user's text and the ids of the hits on this page.
+        $this->enableSemanticSearch();
+        $this->mockSemanticSearch([7, 3]);
+        $mockService = $this->typesenseReturningPage([
+            ['document' => ['id' => 'a', 'dataset_id' => '7']],
+            ['document' => ['id' => 'b', 'dataset_id' => '3']],
+        ]);
+        $mockService->shouldReceive('rawSearch')
+            ->once()
+            ->with(Mockery::any(), 'asthma', Mockery::on(fn ($params) =>
+                $params['filter_by'] === 'dataset_id:=[7,3]'))
+            ->andReturn(['hits' => []]);
+        $this->app->instance(TypesenseService::class, $mockService);
+
+        (new HDRUK())->search('asthma', 'datasets', []);
+    }
+
+    public function test_a_keyword_search_makes_no_highlight_query(): void
+    {
+        // Regression: keyword hits already carry Typesense's highlights.
+        Feature::deactivate(HDRUK::SEMANTIC_SEARCH_FLAG);
+        $mockService = $this->typesenseReturningPage([
+            ['document' => ['id' => 'a', 'dataset_id' => '7']],
+        ]);
+        $mockService->shouldNotReceive('rawSearch');
+        $this->app->instance(TypesenseService::class, $mockService);
+
+        (new HDRUK())->search('asthma', 'datasets', []);
+    }
 }

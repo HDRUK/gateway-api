@@ -380,7 +380,6 @@ class HDRUK implements SearchProvider
         try {
             return app(MetadataSummarySearch::class)->matchingDatasetIds([$text]);
         } catch (\Throwable $e) {
-            // Keyword results beat an outage that reads as "no datasets found".
             \Log::warning('Semantic dataset search failed; using keyword search', [
                 'error' => $e->getMessage(),
             ]);
@@ -428,6 +427,47 @@ class HDRUK implements SearchProvider
         // order. Direction is meaningless for random but Typesense's sort_by
         // parser requires one.
         return $query === '' ? '_rand():asc' : null;
+    }
+
+    /**
+     * Keyword highlights for the semantic hits on this page. Semantic
+     * query ran with q='*', which has no words to highlight, so query with
+     * the user's text for just these datasets, with dataset search's own
+     * settings (highlight fields, <em> tags, typos).
+     */
+    private function withKeywordHighlights(array $hits, string $query, object $model): array
+    {
+        $ids = array_map(fn (array $hit) => (int) ($hit['document']['dataset_id'] ?? 0), $hits);
+        if ($ids === []) {
+            return $hits;
+        }
+
+        try {
+            $result = app(TypesenseService::class)->rawSearch($model->searchableAs(), $query, array_merge(
+                $this->baseSearchParameters($model),
+                [
+                    'filter_by'      => 'dataset_id:=[' . implode(',', $ids) . ']',
+                    'per_page'       => count($ids),
+                    'include_fields' => 'dataset_id',
+                ],
+            ));
+        } catch (\Throwable $e) {
+            \Log::warning('Semantic dataset search highlights failed', ['error' => $e->getMessage()]);
+
+            return $hits;
+        }
+
+        $byId = [];
+        foreach ($result['hits'] ?? [] as $hit) {
+            $byId[(string) ($hit['document']['dataset_id'] ?? '')] = $hit['highlight'] ?? [];
+        }
+
+        foreach ($hits as &$hit) {
+            $hit['highlight'] = $byId[(string) ($hit['document']['dataset_id'] ?? '')] ?? [];
+        }
+        unset($hit);
+
+        return $hits;
     }
 
     private function searchViaTypesense(string $query, string $type, array $params): array
@@ -562,7 +602,11 @@ class HDRUK implements SearchProvider
             $popSizeAgg = ['populationSize' => ['buckets' => $buckets]];
         }
 
-        $elasticHits = $this->mapHitsToElastic($result['hits'] ?? [], $type);
+        $hits = $result['hits'] ?? [];
+        if (!empty($semanticIds)) {
+            $hits = $this->withKeywordHighlights($hits, $query, $model);
+        }
+        $elasticHits = $this->mapHitsToElastic($hits, $type);
         $hydrated    = $this->hydrate($elasticHits, $type, $params['view_type'] ?? 'full');
         $sorted      = $this->sort($hydrated, $type, $params['sort'] ?? 'score:desc');
         $entityIds   = array_column($elasticHits, '_id');
