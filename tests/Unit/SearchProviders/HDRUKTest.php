@@ -15,6 +15,7 @@ use App\Models\DataProviderColl;
 use App\Services\Search\MetadataSummarySearch;
 use App\Services\Search\VariableSearch;
 use App\Services\TypesenseService;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Laravel\Pennant\Feature;
 
@@ -1195,5 +1196,111 @@ class HDRUKTest extends TestCase
         $this->mockTypesenseServiceExpectingSearches(fn ($searches) => $searches[0]['q'] === 'nlp');
 
         (new HDRUK())->search('nlp', 'tools', []);
+    }
+
+    public function test_a_dataset_search_filters_to_the_semantic_matches(): void
+    {
+        $this->enableSemanticSearch();
+        $this->mockSemanticSearch([7, 3], $terms);
+        $this->mockTypesenseServiceExpectingSearches(fn ($searches) =>
+            $searches[0]['q'] === '*'
+            && ($searches[0]['filter_by'] ?? null) === 'publisherName:=[`SAIL`] && dataset_id:=[7,3]');
+
+        (new HDRUK())->search('  maternal mental health ', 'datasets', [
+            'filters' => ['dataset' => ['publisherName' => ['SAIL']]],
+        ]);
+
+        $this->assertSame(['maternal mental health'], $terms);
+    }
+
+    public function test_no_semantic_match_finds_nothing_rather_than_everything(): void
+    {
+        $this->enableSemanticSearch();
+        $this->mockSemanticSearch([]);
+        $this->mockTypesenseServiceExpectingSearches(fn ($searches) =>
+            ($searches[0]['filter_by'] ?? null) === 'dataset_id:=[0]');
+
+        (new HDRUK())->search('asthma', 'datasets', []);
+    }
+
+    public function test_every_supporting_query_counts_within_the_semantic_matches(): void
+    {
+        // Facet, date-span and population queries: same datasets, no keyword q.
+        $this->enableSemanticSearch();
+        $this->mockSemanticSearch([7]);
+        $this->mockTypesenseServiceExpectingSearches(function ($searches) {
+            foreach ($searches as $search) {
+                if (!str_contains($search['filter_by'] ?? '', 'dataset_id:=[7]') || $search['q'] !== '*') {
+                    return false;
+                }
+            }
+
+            return count($searches) > 1;
+        });
+
+        (new HDRUK())->search('asthma', 'datasets', [
+            'filters' => ['dataset' => ['publisherName' => ['SAIL']]],
+        ]);
+    }
+
+    public function test_semantic_search_combines_with_variables(): void
+    {
+        $this->enableSemanticSearch();
+        $this->mockVariableSearch([3, 9]);
+        $this->mockSemanticSearch([7, 3]);
+        $this->mockTypesenseServiceExpectingSearches(fn ($searches) =>
+            ($searches[0]['filter_by'] ?? null) === 'dataset_id:=[3,9] && dataset_id:=[7,3]');
+
+        (new HDRUK())->search('asthma', 'datasets', ['variables' => ['bmi']]);
+    }
+
+    public function test_semantic_results_come_in_meaning_order(): void
+    {
+        $this->enableSemanticSearch();
+        $this->mockSemanticSearch([7, 3, 12]);
+        $this->mockTypesenseServiceExpectingSearches(fn ($searches) =>
+            ($searches[0]['sort_by'] ?? null)
+                === '_eval([(dataset_id:=7):3,(dataset_id:=3):2,(dataset_id:=12):1]):desc');
+
+        (new HDRUK())->search('asthma', 'datasets', []);
+    }
+
+    public function test_an_explicit_sort_overrides_the_meaning_order(): void
+    {
+        $this->enableSemanticSearch();
+        $this->mockSemanticSearch([7, 3]);
+        $this->mockTypesenseServiceExpectingSearches(fn ($searches) =>
+            !array_key_exists('sort_by', $searches[0]));
+
+        (new HDRUK())->search('asthma', 'datasets', ['sort' => 'title:asc']);
+    }
+
+    public function test_only_the_main_query_is_sorted(): void
+    {
+        $this->enableSemanticSearch();
+        $this->mockSemanticSearch([7, 3]);
+        $this->mockTypesenseServiceExpectingSearches(fn ($searches) =>
+            str_starts_with($searches[0]['sort_by'] ?? '', '_eval(')
+            && !str_starts_with($searches[1]['sort_by'] ?? '', '_eval('));
+
+        (new HDRUK())->search('asthma', 'datasets', ['filters' => ['dataset' => ['publisherName' => ['SAIL']]]]);
+    }
+
+    public function test_a_failing_summary_index_falls_back_to_keyword_search(): void
+    {
+        $this->enableSemanticSearch();
+        Log::spy();
+        $mock = Mockery::mock(MetadataSummarySearch::class);
+        $mock->shouldReceive('matchingDatasetIds')->once()->andThrow(new \RuntimeException('Typesense timeout'));
+        $this->app->instance(MetadataSummarySearch::class, $mock);
+
+        $this->mockTypesenseServiceExpectingSearches(fn ($searches) =>
+            $searches[0]['q'] === 'asthma'
+            && !str_contains($searches[0]['filter_by'] ?? '', 'dataset_id')
+            && !array_key_exists('sort_by', $searches[0]));
+
+        (new HDRUK())->search('asthma', 'datasets', []);
+
+        Log::shouldHaveReceived('warning')->once();
     }
 }
