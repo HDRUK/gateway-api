@@ -63,6 +63,9 @@ class HDRUK implements SearchProvider
         'data_custodians'         => \App\Models\Team::class,
     ];
 
+    /** Pennant flag: dataset searches with text use the semantic search. */
+    public const SEMANTIC_SEARCH_FLAG = 'SemanticDatasetSearch';
+
     public function isDeferred(): bool
     {
         return false;

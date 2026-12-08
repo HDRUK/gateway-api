@@ -12,6 +12,7 @@ use App\Models\DatasetVersion;
 use App\Partners\PartnerExtensions;
 use App\Models\Tool;
 use App\Models\DataProviderColl;
+use App\Services\Search\MetadataSummarySearch;
 use App\Services\Search\VariableSearch;
 use App\Services\TypesenseService;
 use Illuminate\Support\Facades\Queue;
@@ -1116,5 +1117,83 @@ class HDRUKTest extends TestCase
         $this->app->instance(TypesenseService::class, $mockService);
 
         (new HDRUK())->export('pregnancy', 'datasets', ['variables' => ['birthweight']], 100);
+    }
+
+    // -------------------------------------------------------------------------
+    // semantic: dataset searches with text use the metadata summary search
+    // -------------------------------------------------------------------------
+
+    private function enableSemanticSearch(): void
+    {
+        config([
+            'scout.driver' => 'typesense',
+            'typesense.summary_embedding_config.enabled' => true,
+        ]);
+        Feature::activate(HDRUK::SEMANTIC_SEARCH_FLAG);
+    }
+
+    /** Stands in for the summary index, returning $ids (best first). */
+    private function mockSemanticSearch(array $ids, ?array &$terms = null): void
+    {
+        $mock = Mockery::mock(MetadataSummarySearch::class);
+        $mock->shouldReceive('matchingDatasetIds')
+            ->once() // used for the filter and the sort, asked once
+            ->andReturnUsing(function (array $sent) use ($ids, &$terms) {
+                $terms = $sent;
+
+                return $ids;
+            });
+
+        $this->app->instance(MetadataSummarySearch::class, $mock);
+    }
+
+    private function expectNoSemanticSearch(): void
+    {
+        $mock = Mockery::mock(MetadataSummarySearch::class);
+        $mock->shouldNotReceive('matchingDatasetIds');
+
+        $this->app->instance(MetadataSummarySearch::class, $mock);
+    }
+
+    public function test_with_the_flag_off_dataset_search_is_keyword_search(): void
+    {
+        Feature::deactivate(HDRUK::SEMANTIC_SEARCH_FLAG);
+        config(['scout.driver' => 'typesense', 'typesense.summary_embedding_config.enabled' => true]);
+        $this->expectNoSemanticSearch();
+        $this->mockTypesenseServiceExpectingSearches(fn ($searches) =>
+            $searches[0]['q'] === 'asthma'
+            && !array_key_exists('sort_by', $searches[0])
+            && !str_contains($searches[0]['filter_by'] ?? '', 'dataset_id'));
+
+        (new HDRUK())->search('asthma', 'datasets', []);
+    }
+
+    public function test_with_the_summary_index_disabled_dataset_search_is_keyword_search(): void
+    {
+        $this->enableSemanticSearch();
+        config(['typesense.summary_embedding_config.enabled' => false]);
+        $this->expectNoSemanticSearch();
+        $this->mockTypesenseServiceExpectingSearches(fn ($searches) => $searches[0]['q'] === 'asthma');
+
+        (new HDRUK())->search('asthma', 'datasets', []);
+    }
+
+    public function test_an_empty_query_stays_random_even_with_semantic_search_on(): void
+    {
+        $this->enableSemanticSearch();
+        $this->expectNoSemanticSearch();
+        $this->mockTypesenseServiceExpectingSearches(fn ($searches) =>
+            $searches[0]['q'] === '*' && ($searches[0]['sort_by'] ?? null) === '_rand():asc');
+
+        (new HDRUK())->search('', 'datasets', []);
+    }
+
+    public function test_other_types_never_use_semantic_search(): void
+    {
+        $this->enableSemanticSearch();
+        $this->expectNoSemanticSearch();
+        $this->mockTypesenseServiceExpectingSearches(fn ($searches) => $searches[0]['q'] === 'nlp');
+
+        (new HDRUK())->search('nlp', 'tools', []);
     }
 }
