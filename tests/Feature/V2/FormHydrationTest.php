@@ -9,6 +9,7 @@ use App\Models\DatasetVersion;
 use App\Http\Enums\TeamMemberOf;
 use App\Services\GatewayMetadataIngestionService;
 use App\Services\Gwdm\GwdmMetadataHandler;
+use App\Services\Gwdm\SourceSchema;
 use Laravel\Pennant\Feature;
 use Tests\Traits\Authorization;
 use Tests\Traits\MockExternalApis;
@@ -260,7 +261,7 @@ class FormHydrationTest extends TestCase
             'metadata' => $this->metadata,
             'create_origin' => Dataset::ORIGIN_GMI,
             'status' => Dataset::STATUS_ACTIVE,
-        ], app(GwdmMetadataHandler::class));
+        ], app(GwdmMetadataHandler::class), SourceSchema::declared('HDRUK', null));
         $datasetId = Dataset::where('pid', $pid)->value('id');
 
         $this->json('GET', $this->url($teamId) . '?dataset_id=' . $datasetId, [], $this->header)
