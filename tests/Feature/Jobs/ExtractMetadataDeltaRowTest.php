@@ -5,6 +5,7 @@ namespace Tests\Feature\Jobs;
 use Config;
 use App\Jobs\ExtractPublicationsFromMetadata;
 use App\Services\Gwdm\SavedBy;
+use App\Services\Gwdm\SourceSchema;
 use App\Enums\DatasetOrigin;
 use App\Jobs\ExtractToolsFromMetadata;
 use App\Models\Dataset;
@@ -64,6 +65,7 @@ class ExtractMetadataDeltaRowTest extends TestCase
             ],
             $team,
             SavedBy::person($user->id, DatasetOrigin::MANUAL),
+            SourceSchema::unknown(),
             null,
             null,
             targetGwdmVersion: '2.0',

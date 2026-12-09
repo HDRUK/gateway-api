@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use Config;
 use App\Models\Dataset;
 use App\Services\Gwdm\SavedBy;
+use App\Services\Gwdm\SourceSchema;
 use App\Enums\DatasetOrigin;
 use App\Models\DatasetVersion;
 use App\Enums\Partner;
@@ -51,6 +52,7 @@ class DatasetServiceUpdateTest extends TestCase
             ],
             $team,
             SavedBy::person($user->id, DatasetOrigin::MANUAL),
+            SourceSchema::unknown(),
             null,
             null,
             targetGwdmVersion: '2.0',
@@ -103,6 +105,7 @@ class DatasetServiceUpdateTest extends TestCase
             ],
             $team,
             SavedBy::person($user->id, DatasetOrigin::MANUAL),
+            SourceSchema::unknown(),
             null,
             null,
             targetGwdmVersion: '2.0',
@@ -161,6 +164,7 @@ class DatasetServiceUpdateTest extends TestCase
             ],
             $team,
             SavedBy::person($user->id, DatasetOrigin::MANUAL),
+            SourceSchema::unknown(),
             null,
             null,
             targetGwdmVersion: '2.0',
@@ -197,6 +201,7 @@ class DatasetServiceUpdateTest extends TestCase
             ],
             $team,
             SavedBy::person($user->id, DatasetOrigin::MANUAL),
+            SourceSchema::unknown(),
             null,
             null,
             targetGwdmVersion: '2.0',

@@ -316,6 +316,11 @@ class DatasetService
         ];
     }
 
+    public function declaredSourceSchema(?string $inputSchema, ?string $inputVersion, mixed $metadata): SourceSchema
+    {
+        return SourceSchema::declared($inputSchema, $inputVersion, $this->extractMetadata($metadata));
+    }
+
     /**
      * Create a new dataset, translating metadata via MMC/TRASER.
      *
@@ -329,6 +334,7 @@ class DatasetService
         array $input,
         Team $team,
         SavedBy $savedBy,
+        SourceSchema $sourceSchema,
         ?string $inputSchema,
         ?string $inputVersion,
         string $targetGwdmVersion,
@@ -363,7 +369,6 @@ class DatasetService
 
         $input['metadata']['original_metadata'] = $input['metadata']['metadata'];
         $input['metadata']['metadata'] = $traserResponse['metadata'];
-        $sourceSchema = SourceSchema::declared($inputSchema, $inputVersion, $input['metadata']);
 
         $pid = $input['pid'] ?? (string) Str::uuid();
         $isCohortDiscovery = $input['is_cohort_discovery'] ?? false;

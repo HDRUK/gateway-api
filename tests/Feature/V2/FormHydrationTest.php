@@ -7,8 +7,10 @@ use Tests\TestCase;
 use App\Models\Dataset;
 use App\Models\DatasetVersion;
 use App\Http\Enums\TeamMemberOf;
-use App\Services\GatewayMetadataIngestionService;
-use App\Services\Gwdm\GwdmMetadataHandler;
+use App\Enums\DatasetOrigin;
+use App\Models\Team;
+use App\Services\DatasetService;
+use App\Services\Gwdm\SavedBy;
 use App\Services\Gwdm\SourceSchema;
 use Laravel\Pennant\Feature;
 use Tests\Traits\Authorization;
@@ -252,16 +254,22 @@ class FormHydrationTest extends TestCase
         [$teamId, $userId] = $this->createTeamAndUser();
         $pid = 'gmi-' . uniqid();
 
-        $gmi = app(GatewayMetadataIngestionService::class);
-        $gmi->setTeam($teamId);
-        $gmi->storeMetadata([
-            'user_id' => $userId,
-            'team_id' => $teamId,
-            'pid' => $pid,
-            'metadata' => $this->metadata,
-            'create_origin' => Dataset::ORIGIN_GMI,
-            'status' => Dataset::STATUS_ACTIVE,
-        ], app(GwdmMetadataHandler::class), SourceSchema::declared('HDRUK', null));
+        app(DatasetService::class)->create(
+            input: [
+                'user_id' => $userId,
+                'team_id' => $teamId,
+                'pid' => $pid,
+                'metadata' => $this->metadata,
+                'create_origin' => Dataset::ORIGIN_GMI,
+                'status' => Dataset::STATUS_ACTIVE,
+            ],
+            team: Team::findOrFail($teamId),
+            savedBy: SavedBy::person($userId, DatasetOrigin::GMI),
+            sourceSchema: SourceSchema::declared('HDRUK', null),
+            inputSchema: null,
+            inputVersion: null,
+            targetGwdmVersion: Config::get('metadata.GWDM.version'),
+        );
         $datasetId = Dataset::where('pid', $pid)->value('id');
 
         $this->json('GET', $this->url($teamId) . '?dataset_id=' . $datasetId, [], $this->header)

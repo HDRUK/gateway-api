@@ -289,6 +289,7 @@ class DatasetController extends Controller
                 input: $input,
                 team: $team,
                 savedBy: SavedBy::person($jwtUser['id'] ?? $userId, DatasetOrigin::from($createOrigin)),
+                sourceSchema: $this->datasetService->declaredSourceSchema($request->query('input_schema'), $request->query('input_version'), $input['metadata']),
                 inputSchema: $request->query('input_schema'),
                 inputVersion: $request->query('input_version'),
                 targetGwdmVersion: $this->gwdmVersionContext->targetVersion(),

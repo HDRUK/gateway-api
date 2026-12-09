@@ -12,7 +12,7 @@ use App\Models\Team;
 use App\Models\TeamHasFederation;
 use App\Services\GatewayMetadataIngestionService;
 use App\Services\FederationService;
-use App\Services\Gwdm\GwdmMetadataHandler;
+use App\Services\DatasetService;
 use Illuminate\Queue\MaxAttemptsExceededException;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -88,7 +88,7 @@ class FederatedDatasetJobsTest extends TestCase
             1,
         );
 
-        $job->handle($mockGmi, app(GwdmMetadataHandler::class));
+        $job->handle($mockGmi, app(DatasetService::class));
 
         $this->assertDatabaseHas('federation_job_runs', [
             'pid' => 'new-pid',
@@ -114,7 +114,7 @@ class FederatedDatasetJobsTest extends TestCase
             1,
         );
 
-        $job->handle(app(GatewayMetadataIngestionService::class), app(GwdmMetadataHandler::class));
+        $job->handle(app(GatewayMetadataIngestionService::class), app(DatasetService::class));
 
         Http::assertNothingSent();
         $this->assertDatabaseMissing('federation_job_runs', ['pid' => 'already-there']);

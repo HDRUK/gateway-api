@@ -514,6 +514,7 @@ class TeamDatasetController extends Controller
                 input: $input,
                 team: $team,
                 savedBy: SavedBy::person($input['user_id'], DatasetOrigin::from($input['create_origin'])),
+                sourceSchema: $this->datasetService->declaredSourceSchema($inputSchema, $inputVersion, $input['metadata']),
                 inputSchema: $inputSchema,
                 inputVersion: $inputVersion,
                 targetGwdmVersion: Config::get('metadata.GWDM.version'),

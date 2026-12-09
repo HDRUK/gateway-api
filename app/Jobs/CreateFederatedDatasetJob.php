@@ -4,9 +4,9 @@ namespace App\Jobs;
 
 use App\Models\Dataset;
 use App\Models\Federation;
+use App\Services\DatasetService;
 use App\Services\GatewayMetadataIngestionService;
 use App\Services\GoogleSecretManagerService;
-use App\Services\Gwdm\GwdmMetadataHandler;
 use App\Traits\GatewayMetadataIngestionTrait;
 use Illuminate\Bus\Batchable;
 use Illuminate\Bus\Queueable;
@@ -38,7 +38,7 @@ class CreateFederatedDatasetJob implements ShouldQueue
         $this->onQueue('federation');
     }
 
-    public function handle(GatewayMetadataIngestionService $gmi, GwdmMetadataHandler $handler): void
+    public function handle(GatewayMetadataIngestionService $gmi, DatasetService $datasets): void
     {
         if ($this->batch()?->cancelled()) {
             return;
@@ -66,7 +66,7 @@ class CreateFederatedDatasetJob implements ShouldQueue
             $gmi,
             $this->jobUuid,
             $this->attempts,
-            $handler,
+            $datasets,
         );
     }
 

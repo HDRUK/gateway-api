@@ -3,6 +3,7 @@
 namespace App\Traits;
 
 use App\Services\Gwdm\SourceSchema;
+use App\Enums\DatasetOrigin;
 use App\Enums\FederationJobRunStatus;
 use App\Events\FederationProcessed;
 use App\Http\Traits\MetadataVersioning;
@@ -13,7 +14,8 @@ use App\Models\FederationJobRun;
 use App\Models\Team;
 use App\Services\GatewayMetadataIngestionService;
 use App\Services\GoogleSecretManagerService;
-use App\Services\Gwdm\GwdmMetadataHandler;
+use App\Services\DatasetService;
+use App\Services\Gwdm\SavedBy;
 use Carbon\Carbon;
 use Config;
 use Http;
@@ -129,7 +131,7 @@ trait GatewayMetadataIngestionTrait
         GatewayMetadataIngestionService $gmi,
         string $jobUuid,
         int $attempts,
-        GwdmMetadataHandler $handler,
+        DatasetService $datasets,
     ): bool {
         try {
             $response = Http::withHeaders($this->determineAuthType($federation, $gms))
@@ -175,18 +177,29 @@ trait GatewayMetadataIngestionTrait
             }
             // pre-check: end
 
-            $input = [
-                'status' => 'ACTIVE',
-                'create_origin' => 'GMI',
-                'user_id' => Config::get('metadata.system_user_id'),
-                'team_id' => $gmi->getTeam(),
-                'metadata' => [
-                    'metadata' => $response->object(),
+            $systemUserId = (int) Config::get('metadata.system_user_id');
+            $created = $datasets->create(
+                input: [
+                    'status' => Dataset::STATUS_ACTIVE,
+                    'create_origin' => Dataset::ORIGIN_GMI,
+                    'user_id' => $systemUserId,
+                    'team_id' => $team->id,
+                    'metadata' => [
+                        'metadata' => $response->json(),
+                    ],
+                    'pid' => $pid,
                 ],
-                'pid' => $pid,
-            ];
+                team: $team,
+                savedBy: SavedBy::person($systemUserId, DatasetOrigin::GMI),
+                sourceSchema: SourceSchema::fromCatalogueEntry($data),
+                inputSchema: null,
+                inputVersion: null,
+                targetGwdmVersion: Config::get('metadata.GWDM.version'),
+            );
 
-            $gmi->storeMetadata($input, $handler, SourceSchema::fromCatalogueEntry($data));
+            if (! $created['translated']) {
+                throw new \Exception('metadata cannot be validated');
+            }
 
             FederationJobRun::recordDatasetOutcome($gmi->getTeam(), $federation->id, $pid, $jobUuid, 'CREATED', FederationJobRunStatus::SUCCEEDED, $attempts);
 
