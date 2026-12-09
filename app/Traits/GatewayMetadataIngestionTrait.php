@@ -186,7 +186,7 @@ trait GatewayMetadataIngestionTrait
                 'pid' => $pid,
             ];
 
-            $gmi->storeMetadata($input, $handler);
+            $gmi->storeMetadata($input, $handler, SourceSchema::fromCatalogueEntry($data));
 
             FederationJobRun::recordDatasetOutcome($gmi->getTeam(), $federation->id, $pid, $jobUuid, 'CREATED', FederationJobRunStatus::SUCCEEDED, $attempts);
 
@@ -296,12 +296,11 @@ trait GatewayMetadataIngestionTrait
                     'updated' => Carbon::now(),
                 ]);
 
-                $versionNumber = $ds->lastMetadataVersionNumber()->version;
-                $dsId = $this->updateMetadataVersion(
+                $this->updateMetadataVersion(
                     $ds,
                     $traserResponse['metadata'],
-                    $data,
-                    SourceSchema::gmi(),
+                    $response->json(),
+                    SourceSchema::fromCatalogueEntry($data),
                 );
 
                 FederationJobRun::recordDatasetOutcome($gmi->getTeam(), $federation->id, $pid, $jobUuid, 'UPDATED', FederationJobRunStatus::SUCCEEDED, $attempts);

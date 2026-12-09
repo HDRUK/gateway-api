@@ -11,9 +11,6 @@ use App\Models\DatasetVersion;
  */
 final readonly class SourceSchema
 {
-    /** GMI pull ingestion only accepts HDRUK metadata. */
-    public const GMI_MODEL = 'HDRUK';
-
     public function __construct(
         public ?string $model,
         public ?string $version,
@@ -35,12 +32,14 @@ final readonly class SourceSchema
     }
 
     /**
-     * GMI rows are always HDRUK. TRASER detects which HDRUK version but does
-     * not report it, so the version is left unknown.
+     * What a federation's catalogue entry declares in its @schema link,
+     * e.g. .../models/HDRUK/4.0.0/schema.json.
      */
-    public static function gmi(): self
+    public static function fromCatalogueEntry(array $catalogueEntry): self
     {
-        return new self(self::GMI_MODEL, null);
+        $declared = declaredMetadataSchema($catalogueEntry);
+
+        return $declared === null ? self::unknown() : self::declared($declared['name'], $declared['version']);
     }
 
     public static function unknown(): self
