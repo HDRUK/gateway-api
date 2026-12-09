@@ -281,7 +281,7 @@ class Tool extends BaseTypesenseModel
             'programmingLanguages'  => $this->programmingLanguages->pluck('name')->all(),
             'typeCategory'          => $this->typeCategory->pluck('name')->all(),
             'status'                => $this->status,
-            'partnerContext'        => $this->partner_context ?? 'HDRUK',
+            'partnerContext'        => $this->partner_context ?? config('partners.default'),
         ];
     }
 

@@ -204,7 +204,9 @@ class ToolController extends Controller
                 'data' => $tool,
             ], Config::get('statuscodes.STATUS_OK.code'));
         } catch (NotFoundException $e) {
-            return response()->json(['message' => 'not found'], 404);
+            return response()->json([
+                'message' => Config::get('statuscodes.STATUS_NOT_FOUND.message'),
+            ], Config::get('statuscodes.STATUS_NOT_FOUND.code'));
         } catch (Exception $e) {
             Auditor::log([
                 'action_type' => 'EXCEPTION',

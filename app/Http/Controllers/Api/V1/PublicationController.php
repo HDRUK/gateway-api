@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Api\V1;
 use Config;
 use Auditor;
 use Exception;
-use App\Context\PartnerContext;
 use App\Models\Dataset;
 use App\Models\Publication;
 use Illuminate\Http\Request;
@@ -99,7 +98,7 @@ class PublicationController extends Controller
             $sortField = $tmp[0];
             $sortDirection = array_key_exists('1', $tmp) ? $tmp[1] : 'asc';
 
-            $publications = Publication::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->when($paperTitle, function ($query) use ($paperTitle) {
+            $publications = Publication::when($paperTitle, function ($query) use ($paperTitle) {
                 return $query->where('paper_title', 'LIKE', '%' . $paperTitle . '%');
             })
             ->when($ownerId, function ($query) use ($ownerId) {
@@ -213,7 +212,7 @@ class PublicationController extends Controller
         try {
             $ownerId = $request->query('owner_id', null);
             $teamId = $request->query('team_id', null);
-            $counts = Publication::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->when($ownerId, function ($query) use ($ownerId) {
+            $counts = Publication::when($ownerId, function ($query) use ($ownerId) {
                 return $query->where('owner_id', '=', $ownerId);
             })->when($teamId, function ($query) use ($teamId) {
                 return $query->where('team_id', '=', $teamId);
@@ -303,8 +302,6 @@ class PublicationController extends Controller
                 'message' => Config::get('statuscodes.STATUS_OK.message'),
                 'data' => $publication,
             ], Config::get('statuscodes.STATUS_OK.code'));
-        } catch (NotFoundException $e) {
-            return response()->json(['message' => 'not found'], 404);
         } catch (Exception $e) {
             Auditor::log([
                 'action_type' => 'EXCEPTION',
@@ -403,7 +400,6 @@ class PublicationController extends Controller
                 'team_id' => array_key_exists('team_id', $input) ? $input['team_id'] : null,
                 'owner_id' => (int)$jwtUser['id'],
                 'status' => $request['status'],
-                'partner_context' => app(PartnerContext::class)->getPartner(),
             ]);
             $publicationId = (int)$publication->id;
 
@@ -525,7 +521,7 @@ class PublicationController extends Controller
     {
         $input = $request->all();
         $jwtUser = $request->jwtUser();
-        $initPublication = Publication::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->withTrashed()->where('id', $id)->first();
+        $initPublication = Publication::withTrashed()->where('id', $id)->first();
         if ($initPublication->team_id) {
             $this->checkAccess($input, $initPublication->team_id, null, 'team');
         } else {
@@ -538,7 +534,7 @@ class PublicationController extends Controller
                 throw new Exception('Cannot update current publication! Status already "ARCHIVED"');
             }
 
-            Publication::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where('id', $id)->update([
+            Publication::where('id', $id)->update([
                 'paper_title' => $input['paper_title'],
                 'authors' => $input['authors'],
                 'year_of_publication' => $input['year_of_publication'],
@@ -681,7 +677,7 @@ class PublicationController extends Controller
     {
         $input = $request->all();
         $jwtUser = $request->jwtUser();
-        $publicationModel = Publication::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->withTrashed()->where('id', $id)->first();
+        $publicationModel = Publication::withTrashed()->where('id', $id)->first();
         if ($publicationModel->team_id) {
             $this->checkAccess($input, $publicationModel->team_id, null, 'team');
         } else {
@@ -747,7 +743,7 @@ class PublicationController extends Controller
                 }
 
                 // Update the publication including soft-deleted ones
-                Publication::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->withTrashed()->where('id', $id)->update($array);
+                Publication::withTrashed()->where('id', $id)->update($array);
 
                 // Check and update related datasets and tools if the publication is active
                 if ($input['status'] === Publication::STATUS_ACTIVE) {
@@ -844,7 +840,7 @@ class PublicationController extends Controller
     {
         $input = $request->all();
         $jwtUser = $request->jwtUser();
-        $publication = Publication::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where(['id' => $id])->first();
+        $publication = Publication::where(['id' => $id])->first();
         if ($publication->team_id) {
             $this->checkAccess($input, $publication->team_id, null, 'team');
         } else {
@@ -892,14 +888,10 @@ class PublicationController extends Controller
     private function getPublicationById(int $publicationId)
     {
 
-        $publication = Publication::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->with(['tools', 'durs', 'collections'])
+        $publication = Publication::with(['tools', 'durs', 'collections'])
         ->withTrashed()
         ->where(['id' => $publicationId])
         ->first();
-
-        if (!$publication) {
-            throw new NotFoundException();
-        }
 
         $publication->setAttribute('datasets', $publication->allDatasets);
 

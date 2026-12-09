@@ -132,14 +132,14 @@ class ExtractProjectGrantsFromMetadata implements ShouldQueue
             [
                 'user_id' => $datasetUserId,
                 'team_id' => $datasetTeamId,
-                'partner_context' => $dataset->partner_context ?? 'HDRUK',
+                'partner_context' => $dataset->partner_context ?? config('partners.default'),
             ]
         );
 
         $projectGrant->update([
             'user_id' => $datasetUserId,
             'team_id' => $datasetTeamId,
-            'partner_context' => $dataset->partner_context ?? 'HDRUK',
+            'partner_context' => $dataset->partner_context ?? config('partners.default'),
         ]);
 
         $projectGrantVersion = ProjectGrantVersion::updateOrCreate(

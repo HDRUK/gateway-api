@@ -7,6 +7,7 @@ use App\Models\Dataset;
 use App\Models\ProjectGrant;
 use App\Models\ProjectGrantVersion;
 use App\Models\Publication;
+use App\Models\Team;
 use App\Models\TeamHasUser;
 use App\Models\Tool;
 use App\Models\User;
@@ -37,7 +38,8 @@ class PartnerContextEntitiesTest extends TestCase
 
     public function test_tool_create_stamps_the_request_partner_and_lists_are_isolated(): void
     {
-        $created = $this->json('POST', '/api/v1/tools', [
+        $teamId = Team::query()->value('id');
+        $created = $this->json('POST', '/api/v2/teams/' . $teamId . '/tools', [
             'name' => 'CRUK analysis tool',
             'description' => 'A CRUK tool',
             'user_id' => User::query()->value('id'),
@@ -53,22 +55,22 @@ class PartnerContextEntitiesTest extends TestCase
         $hdruk = $this->makeTool('HDRUK analysis tool', 'HDRUK');
         $this->assertSame('HDRUK', $hdruk->fresh()->partner_context);
 
-        $hdrukList = $this->json('GET', '/api/v1/tools?title=' . urlencode($hdruk->name), [], $this->header);
+        $hdrukList = $this->json('GET', '/api/v2/tools?name=' . urlencode($hdruk->name), [], $this->header);
         $hdrukIds = collect($hdrukList->json('data'))->pluck('id');
         $this->assertTrue($hdrukIds->contains($hdruk->id));
 
-        $hidden = $this->json('GET', '/api/v1/tools?title=' . urlencode($cruk->name), [], $this->header);
+        $hidden = $this->json('GET', '/api/v2/tools?name=' . urlencode($cruk->name), [], $this->header);
         $this->assertFalse(collect($hidden->json('data'))->pluck('id')->contains($cruk->id));
 
         $crukList = $this->json(
             'GET',
-            '/api/v1/tools?title=' . urlencode($cruk->name),
+            '/api/v2/tools?name=' . urlencode($cruk->name),
             [],
             array_merge($this->header, ['x-partner-context' => 'CRUK'])
         );
         $this->assertTrue(collect($crukList->json('data'))->pluck('id')->contains($cruk->id));
 
-        $this->json('GET', '/api/v1/tools/' . $cruk->id, [], $this->header)->assertStatus(404);
+        $this->json('GET', '/api/v2/tools/' . $cruk->id, [], $this->header)->assertStatus(404);
     }
 
     public function test_publication_lists_are_isolated_by_partner_context(): void
@@ -86,7 +88,7 @@ class PartnerContextEntitiesTest extends TestCase
 
         $hdrukList = $this->json(
             'GET',
-            '/api/v1/publications?paper_title=' . urlencode($hdruk->paper_title),
+            '/api/v2/publications?paper_title=' . urlencode($hdruk->paper_title),
             [],
             $this->header
         );
@@ -94,7 +96,7 @@ class PartnerContextEntitiesTest extends TestCase
 
         $hidden = $this->json(
             'GET',
-            '/api/v1/publications?paper_title=' . urlencode($cruk->paper_title),
+            '/api/v2/publications?paper_title=' . urlencode($cruk->paper_title),
             [],
             $this->header
         );
@@ -102,13 +104,13 @@ class PartnerContextEntitiesTest extends TestCase
 
         $crukList = $this->json(
             'GET',
-            '/api/v1/publications?paper_title=' . urlencode($cruk->paper_title),
+            '/api/v2/publications?paper_title=' . urlencode($cruk->paper_title),
             [],
             array_merge($this->header, ['x-partner-context' => 'CRUK'])
         );
         $this->assertTrue(collect($crukList->json('data'))->pluck('id')->contains($cruk->id));
 
-        $this->json('GET', '/api/v1/publications/' . $cruk->id, [], $this->header)->assertStatus(404);
+        $this->json('GET', '/api/v2/publications/' . $cruk->id, [], $this->header)->assertStatus(404);
     }
 
     public function test_project_grant_create_stamps_partner_and_reads_are_isolated(): void

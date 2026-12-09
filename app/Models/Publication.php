@@ -259,7 +259,7 @@ class Publication extends BaseTypesenseModel
             'datasetTitles'    => $this->facetDatasetTitles(),
             'datasetLinkTypes' => $this->facetDatasetLinkTypes(),
             'status'           => $this->status,
-            'partnerContext'   => $this->partner_context ?? 'HDRUK',
+            'partnerContext'   => $this->partner_context ?? config('partners.default'),
         ];
     }
 

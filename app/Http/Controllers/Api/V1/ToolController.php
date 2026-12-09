@@ -29,7 +29,6 @@ use App\Models\ToolHasTypeCategory;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Tool\EditTool;
 use App\Exceptions\NotFoundException;
-use App\Context\PartnerContext;
 use App\Models\DatasetVersionHasTool;
 use App\Http\Requests\Tool\CreateTool;
 use App\Http\Requests\Tool\DeleteTool;
@@ -160,7 +159,7 @@ class ToolController extends Controller
             }
 
             // Perform query for the matching tools with filters, sorting, and pagination
-            $tools = Tool::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->with([
+            $tools = Tool::with([
                 'user',
                 'tag',
                 'team',
@@ -274,7 +273,7 @@ class ToolController extends Controller
         try {
             $teamId = $request->query('team_id', null);
             $userId = $request->query('user_id', null);
-            $counts = Tool::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->when($teamId, function ($query) use ($teamId) {
+            $counts = Tool::when($teamId, function ($query) use ($teamId) {
                 return $query->where('team_id', '=', $teamId);
             })->when($userId, function ($query) use ($userId) {
                 return $query->where('user_id', '=', $userId);
@@ -372,8 +371,6 @@ class ToolController extends Controller
                 'message' => 'success',
                 'data' => $tool,
             ], 200);
-        } catch (NotFoundException $e) {
-            return response()->json(['message' => 'not found'], 404);
         } catch (Exception $e) {
             Auditor::log([
                 'user_id' => $userId,
@@ -503,7 +500,6 @@ class ToolController extends Controller
 
             $array = $this->checkEditArray($input, $arrayKeys);
             $array['name'] = formatCleanInput($input['name']);
-            $array['partner_context'] = app(PartnerContext::class)->getPartner();
             $tool = Tool::create($array);
             $toolId = $tool->id;
 
@@ -655,7 +651,7 @@ class ToolController extends Controller
         $input = $request->all();
         $jwtUser = $request->jwtUser();
         $currentUser = isset($jwtUser['id']) ? (int)$jwtUser['id'] : $userId;
-        $initTool = Tool::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->withTrashed()->where('id', $id)->first();
+        $initTool = Tool::withTrashed()->where('id', $id)->first();
 
         if ($createOrigin === 'API') {
             $this->checkAccess($input, $initTool->team_id, null, 'team', $request->header());
@@ -694,7 +690,7 @@ class ToolController extends Controller
             $array['user_id'] = $userId ?? $jwtUser['id'];
             $array['team_id'] = $teamId;
 
-            Tool::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where('id', $id)->first()->update($array);
+            Tool::where('id', $id)->first()->update($array);
 
             ToolHasTag::where('tool_id', $id)->delete();
             $this->insertToolHasTag($input['tag'], (int)$id);
@@ -859,7 +855,7 @@ class ToolController extends Controller
         $input = $request->all();
         $jwtUser = $request->jwtUser();
         $currentUser = isset($jwtUser['id']) ? (int)$jwtUser['id'] : $userId;
-        $toolModel = Tool::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->withTrashed()->where('id', $id)->first();
+        $toolModel = Tool::withTrashed()->where('id', $id)->first();
 
         if ($createOrigin === 'API') {
             $this->checkAccess($input, $toolModel->team_id, null, 'team', $request->header());
@@ -870,7 +866,7 @@ class ToolController extends Controller
         try {
             if ($request->has('unarchive')) {
                 // Restore the tool and related models
-                $toolModel = Tool::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->withTrashed()
+                $toolModel = Tool::withTrashed()
                     ->find($id);
                 if (($request['status'] !== Tool::STATUS_ARCHIVED) && (in_array($request['status'], [
                     Tool::STATUS_ACTIVE, Tool::STATUS_DRAFT
@@ -925,13 +921,13 @@ class ToolController extends Controller
             $array['user_id'] = $userId ?? $jwtUser['id'];
             $array['team_id'] = $teamId;
 
-            $initTool = Tool::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->withTrashed()->where('id', $id)->first();
+            $initTool = Tool::withTrashed()->where('id', $id)->first();
 
             if ($initTool['status'] === Tool::STATUS_ARCHIVED && !array_key_exists('status', $input)) {
                 throw new Exception('Cannot update current tool! Status already "ARCHIVED"');
             }
 
-            Tool::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where('id', $id)->update($array);
+            Tool::where('id', $id)->update($array);
 
             if (array_key_exists('tag', $input)) {
                 ToolHasTag::where('tool_id', $id)->delete();
@@ -1050,7 +1046,7 @@ class ToolController extends Controller
         list($userId, $teamId, $createOrigin) = $this->getAccessorUserAndTeam($request);
         $input = $request->all();
         $jwtUser = $request->jwtUser();
-        $tool = Tool::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where(['id' => $id])->first();
+        $tool = Tool::where(['id' => $id])->first();
 
         if ($createOrigin === 'API') {
             $this->checkAccess($input, $tool->team_id, null, 'team', $request->header());
@@ -1101,7 +1097,7 @@ class ToolController extends Controller
 
     private function getToolById(int $toolId, bool $onlyActive = false, bool $trimmed = false)
     {
-        $tool = Tool::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->with([
+        $tool = Tool::with([
             'user',
             'tag',
             'team',
@@ -1141,10 +1137,6 @@ class ToolController extends Controller
         ->withTrashed()
         ->where(['id' => $toolId])
         ->first();
-
-        if (!$tool) {
-            throw new NotFoundException();
-        }
 
         $tool->name = html_entity_decode($tool->name);
         $tool->description = html_entity_decode($tool->description);
