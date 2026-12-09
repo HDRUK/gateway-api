@@ -11,6 +11,7 @@ use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Address;
 use Illuminate\Mail\Mailables\Envelope;
+use Illuminate\Mail\Mailables\Headers;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Http;
 
@@ -23,17 +24,22 @@ class Email extends Mailable
     private $replacements = [];
     public $subject = '';
     private $fromAddress = '';
+    private ?string $replyToAddress = null;
 
     /**
      * Create a new message instance.
+     *
+     * @param string|null $replyToAddress When set (enquiry thread emails), replies are
+     *        directed here and recipients are asked not to send automatic responses.
      */
-    public function __construct(EmailTemplate $template, array $replacements, $fromAddress = null)
+    public function __construct(EmailTemplate $template, array $replacements, $fromAddress = null, ?string $replyToAddress = null)
     {
 
         $this->template = $template;
         $this->replacements = $replacements;
         $this->subject = $this->template['subject'];
         $this->fromAddress = $fromAddress ?? config('mail.from.address');
+        $this->replyToAddress = $replyToAddress;
     }
 
     /**
@@ -45,7 +51,22 @@ class Email extends Mailable
 
         return new Envelope(
             from: new Address($this->fromAddress),
+            replyTo: $this->replyToAddress ? [new Address($this->replyToAddress)] : [],
             subject: $this->subject,
+        );
+    }
+
+    /**
+     * Get the message headers.
+     *
+     * Emails with a Reply-To are relayed by the Alias Reply Scanner, so ask
+     * Exchange/Outlook not to send out-of-office or other automatic replies
+     * back into the scanner's inbox.
+     */
+    public function headers(): Headers
+    {
+        return new Headers(
+            text: $this->replyToAddress ? ['X-Auto-Response-Suppress' => 'All'] : [],
         );
     }
 

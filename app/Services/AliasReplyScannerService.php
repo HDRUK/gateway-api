@@ -23,6 +23,26 @@ class AliasReplyScannerService
         $this->loggingContext['method_name'] = class_basename($this);
     }
 
+    /**
+     * The single, stable sender for all enquiry thread emails. Recipients (e.g. a
+     * team's shared mailbox) can safe-sender this one address.
+     */
+    public static function fromAddress(): string
+    {
+        return config('mail.mailers.ars.from_address') ?: config('mail.from.address');
+    }
+
+    /**
+     * The per-thread address replies should go to: <imap user>+<thread key>@<domain>.
+     * getAlias() reads the key back out of the reply's To address.
+     */
+    public static function replyToAddressFor(string $uniqueKey): string
+    {
+        [$username, $domain] = explode('@', config('mail.mailers.ars.imap.username'));
+
+        return $username . '+' . $uniqueKey . '@' . $domain;
+    }
+
     public function getImapClient()
     {
         $cm = new ClientManager($options = []);
@@ -51,6 +71,12 @@ class AliasReplyScannerService
         }
 
         if (preg_match('/^X-Autoreply:/im', $raw) || preg_match('/^X-Autorespond:/im', $raw)) {
+            return true;
+        }
+
+        // Helpdesk acknowledgements and other bulk/automated mail. Without this, a team
+        // alias pointed at a helpdesk can loop with the scanner (ack -> relay -> ack ...).
+        if (preg_match('/^Precedence:\s*(bulk|junk|auto_reply)\b/im', $raw)) {
             return true;
         }
 
@@ -243,11 +269,6 @@ class AliasReplyScannerService
 
     public function sendEmail(string $ident, array $threadDetail, array $usersToNotify, int $userId, string $replyMessage): void
     {
-        $something = null;
-
-        $imapUsername = config('mail.mailers.ars.imap.username');
-        list($username, $domain) = explode('@', $imapUsername);
-
         try {
             // TODO: once templates reworking is done, we will need to increase or standardise the replacements in use
             $replacements = array_merge(
@@ -269,13 +290,15 @@ class AliasReplyScannerService
                     ],
                 ];
 
-                $from = $username . '+' . $threadDetail['thread']['unique_key'] . '@' . $domain;
-                app(EmailManager::class)->send($ident, $to, $replacements, $from);
+                app(EmailManager::class)->send(
+                    $ident,
+                    $to,
+                    $replacements,
+                    self::fromAddress(),
+                    self::replyToAddressFor($threadDetail['thread']['unique_key']),
+                );
             }
-            unset(
-                $replacements,
-                $from,
-            );
+            unset($replacements);
         } catch (Exception $e) {
             $this->loggingContext['method_name'] = class_basename($this) . '@' . __FUNCTION__;
             \Log::info(
