@@ -865,7 +865,6 @@ class ProcessFederationJobTest extends TestCase
 
         $mockGmi = $this->createMock(GatewayMetadataIngestionService::class);
         $mockGmi->method('getTeam')->willReturn($team->id);
-        $mockGmi->method('storeMetadata')->willReturn(true);
 
         $created = $this->makeTrait()->createFederatedDataset(
             $federation,
