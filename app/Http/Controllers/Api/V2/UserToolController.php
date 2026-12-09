@@ -18,7 +18,6 @@ use App\Models\ToolHasTypeCategory;
 use App\Http\Controllers\Controller;
 use App\Exceptions\NotFoundException;
 use App\Models\DatasetVersionHasTool;
-use App\Exceptions\UnauthorizedException;
 use App\Models\ToolHasProgrammingPackage;
 use App\Http\Traits\RequestTransformation;
 use App\Models\ToolHasProgrammingLanguage;
@@ -601,11 +600,15 @@ class UserToolController extends Controller
         $jwtUser = $request->jwtUser();
         $initTool = Tool::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where('id', $id)->first();
         if (!$initTool) {
-            throw new NotFoundException();
+            return response()->json([
+                'message' => Config::get('statuscodes.STATUS_NOT_FOUND.message'),
+            ], Config::get('statuscodes.STATUS_NOT_FOUND.code'));
         }
         $this->checkAccess($input, null, $userId, 'user');
         if ($initTool->user_id !== $userId) {
-            throw new UnauthorizedException();
+            return response()->json([
+                'message' => Config::get('statuscodes.STATUS_UNAUTHORIZED.message'),
+            ], Config::get('statuscodes.STATUS_UNAUTHORIZED.code'));
         }
 
         try {
@@ -639,9 +642,7 @@ class UserToolController extends Controller
                 $array['status'] = Tool::STATUS_DRAFT;
             }
 
-            Tool::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where([
-                'id' => $id,
-            ])->first()->update($array);
+            $initTool->update($array);
 
             ToolHasTag::where('tool_id', $id)->forceDelete();
             $this->insertToolHasTag($input['tag'], (int)$id);
@@ -811,11 +812,15 @@ class UserToolController extends Controller
         $jwtUser = $request->jwtUser();
         $initTool = Tool::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where('id', $id)->first();
         if (!$initTool) {
-            throw new NotFoundException();
+            return response()->json([
+                'message' => Config::get('statuscodes.STATUS_NOT_FOUND.message'),
+            ], Config::get('statuscodes.STATUS_NOT_FOUND.code'));
         }
         $this->checkAccess($input, null, $userId, 'user');
         if ($initTool->user_id !== $userId) {
-            throw new UnauthorizedException();
+            return response()->json([
+                'message' => Config::get('statuscodes.STATUS_UNAUTHORIZED.message'),
+            ], Config::get('statuscodes.STATUS_UNAUTHORIZED.code'));
         }
 
         try {
@@ -840,7 +845,6 @@ class UserToolController extends Controller
                 $array['name'] = formatCleanInput($input['name']);
             }
             $array['user_id'] = $userId;
-            $initTool = Tool::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where('id', $id)->first();
 
             Tool::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where([
                 'id' => $id,
@@ -972,11 +976,15 @@ class UserToolController extends Controller
         $jwtUser = $request->jwtUser();
         $tool = Tool::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where('id', $id)->first();
         if (!$tool) {
-            throw new NotFoundException();
+            return response()->json([
+                'message' => Config::get('statuscodes.STATUS_NOT_FOUND.message'),
+            ], Config::get('statuscodes.STATUS_NOT_FOUND.code'));
         }
         $this->checkAccess($input, null, $userId, 'user');
         if ($tool->user_id !== $userId) {
-            throw new UnauthorizedException();
+            return response()->json([
+                'message' => Config::get('statuscodes.STATUS_UNAUTHORIZED.message'),
+            ], Config::get('statuscodes.STATUS_UNAUTHORIZED.code'));
         }
 
         try {

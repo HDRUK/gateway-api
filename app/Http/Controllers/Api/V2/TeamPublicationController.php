@@ -3,8 +3,6 @@
 namespace App\Http\Controllers\Api\V2;
 
 use App\Context\PartnerContext;
-use App\Exceptions\NotFoundException;
-use App\Exceptions\UnauthorizedException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V2\Publication\CreatePublicationByTeamId;
 use App\Http\Requests\V2\Publication\DeletePublicationByTeamIdById;
@@ -291,7 +289,9 @@ class TeamPublicationController extends Controller
                             ])
                             ->first();
             if (!$publication) {
-                throw new NotFoundException();
+                return response()->json([
+                    'message' => Config::get('statuscodes.STATUS_NOT_FOUND.message'),
+                ], Config::get('statuscodes.STATUS_NOT_FOUND.code'));
             }
             $publication->setAttribute('datasets', $publication->allDatasets);
             $publication->setRelation('keywords', $publication->keywords->pluck('name'));
@@ -306,10 +306,6 @@ class TeamPublicationController extends Controller
                 'message' => Config::get('statuscodes.STATUS_OK.message'),
                 'data' => $publication,
             ], Config::get('statuscodes.STATUS_OK.code'));
-        } catch (NotFoundException $e) {
-            return response()->json([
-                'message' => $e->getMessage(),
-            ], Config::get('statuscodes.STATUS_NOT_FOUND.code'));
         } catch (Exception $e) {
             Auditor::log([
                 'action_type' => 'EXCEPTION',
@@ -563,15 +559,19 @@ class TeamPublicationController extends Controller
         $jwtUser = $request->jwtUser();
         $initPublication = Publication::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where('id', $id)->first();
         if (!$initPublication) {
-            throw new NotFoundException();
+            return response()->json([
+                'message' => Config::get('statuscodes.STATUS_NOT_FOUND.message'),
+            ], Config::get('statuscodes.STATUS_NOT_FOUND.code'));
         }
         $this->checkAccess($input, $teamId, null, 'team');
         if ($initPublication->team_id !== $teamId) {
-            throw new UnauthorizedException();
+            return response()->json([
+                'message' => Config::get('statuscodes.STATUS_UNAUTHORIZED.message'),
+            ], Config::get('statuscodes.STATUS_UNAUTHORIZED.code'));
         }
 
         try {
-            Publication::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where('id', $id)->first()->update([
+            $initPublication->update([
                 'paper_title' => $input['paper_title'],
                 'authors' => $input['authors'],
                 'year_of_publication' => $input['year_of_publication'],
@@ -725,11 +725,15 @@ class TeamPublicationController extends Controller
         $jwtUser = $request->jwtUser();
         $initPublication = Publication::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where('id', $id)->first();
         if (!$initPublication) {
-            throw new NotFoundException();
+            return response()->json([
+                'message' => Config::get('statuscodes.STATUS_NOT_FOUND.message'),
+            ], Config::get('statuscodes.STATUS_NOT_FOUND.code'));
         }
         $this->checkAccess($input, $initPublication->team_id, null, 'team');
         if ($initPublication->team_id !== $teamId) {
-            throw new UnauthorizedException();
+            return response()->json([
+                'message' => Config::get('statuscodes.STATUS_UNAUTHORIZED.message'),
+            ], Config::get('statuscodes.STATUS_UNAUTHORIZED.code'));
         }
         try {
             $arrayKeys = [
@@ -748,7 +752,7 @@ class TeamPublicationController extends Controller
             $array = $this->checkEditArray($input, $arrayKeys);
             $arrayKeys['team_id'] = $teamId;
 
-            Publication::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where('id', $id)->first()->update($array);
+            $initPublication->update($array);
 
             if (array_key_exists('datasets', $input)) {
                 $datasets = $input['datasets'];
@@ -866,11 +870,15 @@ class TeamPublicationController extends Controller
         $jwtUser = $request->jwtUser();
         $publication = Publication::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where('id', $id)->first();
         if (!$publication) {
-            throw new NotFoundException();
+            return response()->json([
+                'message' => Config::get('statuscodes.STATUS_NOT_FOUND.message'),
+            ], Config::get('statuscodes.STATUS_NOT_FOUND.code'));
         }
         $this->checkAccess($input, $teamId, null, 'team');
         if ($publication->team_id !== $teamId) {
-            throw new UnauthorizedException();
+            return response()->json([
+                'message' => Config::get('statuscodes.STATUS_UNAUTHORIZED.message'),
+            ], Config::get('statuscodes.STATUS_UNAUTHORIZED.code'));
         }
 
         try {
@@ -880,7 +888,7 @@ class TeamPublicationController extends Controller
             CollectionHasPublication::where(['publication_id' => $id])->delete();
             PublicationHasKeyword::where(['publication_id' => $id])->delete();
 
-            Publication::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where(['id' => $id])->first()->delete();
+            $publication->delete();
 
             Auditor::log([
                 'user_id' => (int)$jwtUser['id'],

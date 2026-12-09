@@ -281,6 +281,11 @@ class UserPublicationController extends Controller
                             ])
                             ->with(['tools', 'durs', 'collections', 'keywords:id,name'])
                             ->first();
+            if (!$publication) {
+                return response()->json([
+                    'message' => Config::get('statuscodes.STATUS_NOT_FOUND.message'),
+                ], Config::get('statuscodes.STATUS_NOT_FOUND.code'));
+            }
             $publication->setAttribute('datasets', $publication->allDatasets);
             $publication->setRelation('keywords', $publication->keywords->pluck('name'));
 
@@ -542,6 +547,11 @@ class UserPublicationController extends Controller
         $input = $request->all();
         $jwtUser = $request->jwtUser();
         $initPublication = Publication::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->withTrashed()->where('id', $id)->first();
+        if (!$initPublication) {
+            return response()->json([
+                'message' => Config::get('statuscodes.STATUS_NOT_FOUND.message'),
+            ], Config::get('statuscodes.STATUS_NOT_FOUND.code'));
+        }
         $this->checkAccess($input, null, $initPublication->owner_id, 'user');
 
         try {
@@ -698,6 +708,11 @@ class UserPublicationController extends Controller
         $input = $request->all();
         $jwtUser = $request->jwtUser();
         $publicationModel = Publication::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->withTrashed()->where('id', $id)->first();
+        if (!$publicationModel) {
+            return response()->json([
+                'message' => Config::get('statuscodes.STATUS_NOT_FOUND.message'),
+            ], Config::get('statuscodes.STATUS_NOT_FOUND.code'));
+        }
         $this->checkAccess($input, null, $publicationModel->owner_id, 'user');
 
         try {
@@ -826,6 +841,11 @@ class UserPublicationController extends Controller
         $input = $request->all();
         $jwtUser = $request->jwtUser();
         $publication = Publication::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where(['id' => $id, 'owner_id' => $userId])->first();
+        if (!$publication) {
+            return response()->json([
+                'message' => Config::get('statuscodes.STATUS_NOT_FOUND.message'),
+            ], Config::get('statuscodes.STATUS_NOT_FOUND.code'));
+        }
         $this->checkAccess($input, null, $publication->owner_id, 'user');
 
         try {

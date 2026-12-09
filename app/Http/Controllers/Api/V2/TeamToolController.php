@@ -18,7 +18,6 @@ use App\Models\ToolHasTypeCategory;
 use App\Http\Controllers\Controller;
 use App\Exceptions\NotFoundException;
 use App\Models\DatasetVersionHasTool;
-use App\Exceptions\UnauthorizedException;
 use App\Models\ToolHasProgrammingPackage;
 use App\Http\Traits\RequestTransformation;
 use App\Models\ToolHasProgrammingLanguage;
@@ -622,11 +621,15 @@ class TeamToolController extends Controller
 
         $initTool = Tool::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where('id', $id)->first();
         if (!$initTool) {
-            throw new NotFoundException();
+            return response()->json([
+                'message' => Config::get('statuscodes.STATUS_NOT_FOUND.message'),
+            ], Config::get('statuscodes.STATUS_NOT_FOUND.code'));
         }
         $this->checkAccess($input, $initTool->team_id, null, 'team', $request->header());
         if ($initTool->team_id !== $teamId) {
-            throw new UnauthorizedException();
+            return response()->json([
+                'message' => Config::get('statuscodes.STATUS_UNAUTHORIZED.message'),
+            ], Config::get('statuscodes.STATUS_UNAUTHORIZED.code'));
         }
 
         try {
@@ -661,10 +664,7 @@ class TeamToolController extends Controller
             $array['team_id'] = $teamId;
             $array['user_id'] = $currentUser;
 
-            Tool::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where([
-                'id' => $id,
-                'team_id' => $teamId,
-            ])->first()->update($array);
+            $initTool->update($array);
 
             ToolHasTag::where('tool_id', $id)->forceDelete();
             $this->insertToolHasTag($input['tag'], (int)$id);
@@ -829,11 +829,15 @@ class TeamToolController extends Controller
 
         $initTool = Tool::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where('id', $id)->first();
         if (!$initTool) {
-            throw new NotFoundException();
+            return response()->json([
+                'message' => Config::get('statuscodes.STATUS_NOT_FOUND.message'),
+            ], Config::get('statuscodes.STATUS_NOT_FOUND.code'));
         }
         $this->checkAccess($input, $initTool->team_id, null, 'team', $request->header());
         if ($initTool->team_id !== $teamId) {
-            throw new UnauthorizedException();
+            return response()->json([
+                'message' => Config::get('statuscodes.STATUS_UNAUTHORIZED.message'),
+            ], Config::get('statuscodes.STATUS_UNAUTHORIZED.code'));
         }
 
         try {
@@ -859,10 +863,7 @@ class TeamToolController extends Controller
             }
             $array['team_id'] = $teamId;
 
-            Tool::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where([
-                'id' => $id,
-                'team_id' => $teamId,
-            ])->first()->update($array);
+            $initTool->update($array);
 
             if (array_key_exists('tag', $input)) {
                 ToolHasTag::where('tool_id', $id)->forceDelete();
@@ -996,11 +997,15 @@ class TeamToolController extends Controller
         ])->first();
 
         if (!$initTool) {
-            throw new NotFoundException();
+            return response()->json([
+                'message' => Config::get('statuscodes.STATUS_NOT_FOUND.message'),
+            ], Config::get('statuscodes.STATUS_NOT_FOUND.code'));
         }
         $this->checkAccess($input, $initTool->team_id, null, 'team', $request->header());
         if ($initTool->team_id !== $teamId) {
-            throw new UnauthorizedException();
+            return response()->json([
+                'message' => Config::get('statuscodes.STATUS_UNAUTHORIZED.message'),
+            ], Config::get('statuscodes.STATUS_UNAUTHORIZED.code'));
         }
 
         try {

@@ -153,7 +153,9 @@ class SearchController extends Controller
         try {
             $input['aggs'] = FilterCache::get('dataset', enabledOnly: true);
 
-            $input = $this->withPartnerContext($input);
+            $partner = $this->partnerContext->getPartner();
+            $shouldScope = $partner !== 'HDRUK' || !config('partners.allow_cross_context_read', true);
+            $input['partnerContext'] = $shouldScope ? $partner : null;
 
             $urlString = config('gateway.search_service_url') . '/search/datasets';
             $response = Http::withHeaders($loggingContext)->post($urlString, $input);
@@ -335,7 +337,6 @@ class SearchController extends Controller
 
         try {
             $input['aggs'] = FilterCache::get('tool');
-            $input = $this->withPartnerContext($input);
 
             try {
                 $urlString = config('gateway.search_service_url') . '/search/tools';
@@ -854,7 +855,6 @@ class SearchController extends Controller
             $matchedIds = null;
             if ($source === 'GAT') {
                 $input['aggs'] = FilterCache::get('paper');
-                $input = $this->withPartnerContext($input);
 
                 try {
                     $urlString = config('gateway.search_service_url') . '/search/publications';
@@ -1373,22 +1373,6 @@ class SearchController extends Controller
 
             throw new Exception($e->getMessage());
         }
-    }
-
-    /**
-     * Same partner payload datasets search sends: a non-HDRUK caller is always
-     * scoped, and HDRUK is scoped only when cross-context read is disabled.
-     *
-     * @param  array<string, mixed>  $input
-     * @return array<string, mixed>
-     */
-    private function withPartnerContext(array $input): array
-    {
-        $partner = $this->partnerContext->getPartner();
-        $shouldScope = $partner !== 'HDRUK' || !config('partners.allow_cross_context_read', true);
-        $input['partnerContext'] = $shouldScope ? $partner : null;
-
-        return $input;
     }
 
     private function sortSearchResult(array $resultArray, string $sortField, string $sortDirection): array
