@@ -2,19 +2,12 @@
 
 namespace App\Services;
 
-use App\Services\Gwdm\SourceSchema;
 use Carbon\Carbon;
-use App\Models\Team;
 use App\Models\Federation;
-use App\Http\Traits\MetadataOnboard;
-use App\Services\Gwdm\GwdmMetadataHandler;
-use Exception;
 use Illuminate\Database\Eloquent\Collection;
 
 class GatewayMetadataIngestionService
 {
-    use MetadataOnboard;
-
     private int $teamId = -1;
     private string $timezone = 'Europe/London';
     private int $federationId;
@@ -33,22 +26,6 @@ class GatewayMetadataIngestionService
     {
         $this->federationId = $federationId;
         return $this;
-    }
-
-    public function storeMetadata($input, GwdmMetadataHandler $handler, SourceSchema $sourceSchema): void
-    {
-        $metadataResult = $this->metadataOnboard(
-            $input,
-            Team::where('id', $this->teamId)->first()->toArray(),
-            null,
-            null,
-            $handler,
-            sourceSchema: $sourceSchema,
-        );
-
-        if (! $metadataResult['translated']) {
-            throw new Exception('metadata cannot be validated');
-        }
     }
 
     public function getActiveFederations(): Collection

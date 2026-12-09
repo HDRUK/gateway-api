@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\Partner;
 use App\Services\Gwdm\SavedBy;
+use App\Services\Gwdm\SourceSchema;
 use App\Enums\DatasetOrigin;
 use App\Jobs\ExtractProjectGrantsFromMetadata;
 use App\Jobs\ExtractPublicationsFromMetadata;
@@ -53,6 +54,7 @@ class DatasetVersionPublishSideEffectsTest extends TestCase
             ],
             $team,
             SavedBy::person($user->id, DatasetOrigin::MANUAL),
+            SourceSchema::unknown(),
             null,
             null,
             targetGwdmVersion: '2.0',
@@ -94,6 +96,7 @@ class DatasetVersionPublishSideEffectsTest extends TestCase
             ],
             $team,
             SavedBy::person($user->id, DatasetOrigin::MANUAL),
+            SourceSchema::unknown(),
             null,
             null,
             targetGwdmVersion: '2.0',
