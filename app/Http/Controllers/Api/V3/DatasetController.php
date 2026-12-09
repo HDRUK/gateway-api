@@ -93,6 +93,7 @@ class DatasetController extends Controller
                 ],
                 team: $team,
                 savedBy: SavedBy::person($userId, $origin),
+                sourceSchema: $this->datasetService->declaredSourceSchema($request->query('input_schema'), $request->query('input_version'), $input['metadata']),
                 inputSchema: $request->query('input_schema'),
                 inputVersion: $request->query('input_version'),
                 targetGwdmVersion: $this->gwdmVersionContext->targetVersion(),
