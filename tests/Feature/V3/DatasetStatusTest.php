@@ -43,6 +43,8 @@ class DatasetStatusTest extends TestCase
 
     public function test_a_save_after_publishing_by_status_adds_a_version(): void
     {
+        Config::set('metadata.version_history', true);
+
         $datasetId = $this->createDataset(Dataset::STATUS_DRAFT);
         $this->changeStatus($datasetId, Dataset::STATUS_ACTIVE)
             ->assertStatus(Config::get('statuscodes.STATUS_OK.code'));
@@ -55,6 +57,8 @@ class DatasetStatusTest extends TestCase
 
     public function test_publishing_the_working_copy_of_a_published_dataset_adds_it_to_history(): void
     {
+        Config::set('metadata.version_history', true);
+
         $datasetId = $this->createDataset(Dataset::STATUS_ACTIVE);
         $this->save($datasetId, Dataset::STATUS_DRAFT);
 

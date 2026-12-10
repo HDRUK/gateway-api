@@ -40,6 +40,13 @@ class PartnerContext
         'ABPI' => 'RenderSchemaABPI',
     ];
 
+    /**
+     * Readable contexts that the general search leaves out: their entries are
+     * listed on their own page, which asks for them with a partnerContext
+     * filter. Their dataset pages are unaffected.
+     */
+    public const OWN_PAGE_CONTEXTS = ['ABPI'];
+
     /** Gates writing the request's partner context on team dataset update. */
     public const SELECTOR_FLAG = 'SchemaOnboardingFormSelector';
 
@@ -91,6 +98,29 @@ class PartnerContext
         ));
 
         return ['HDRUK', ...$enabled];
+    }
+
+    /**
+     * The readable contexts a search lists: each OWN_PAGE_CONTEXTS entry only
+     * when the search asks for it, and never one the partner can't read. A
+     * partner isolated to an own-page context still lists it.
+     *
+     * @param  string[]  $requested  the search's own partnerContext filter values
+     * @return string[]
+     */
+    public static function listedContextsFor(string $partner, array $requested = []): array
+    {
+        $readable = self::readableContextsFor($partner);
+
+        if ($partner !== 'HDRUK') {
+            return $readable;
+        }
+
+        return array_values(array_filter(
+            $readable,
+            fn (string $context) => !in_array($context, self::OWN_PAGE_CONTEXTS, true)
+                || in_array($context, $requested, true),
+        ));
     }
 
     /**

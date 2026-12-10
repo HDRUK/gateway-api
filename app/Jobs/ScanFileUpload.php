@@ -869,20 +869,17 @@ class ScanFileUpload implements ShouldQueue
         $size = $image->size();
         $width = $size->width();
         $height = $size->height();
-        $ratio = $size->aspectRatio();
         unset($image, $manager);
 
-        if ($width < Config::get('image_uploads.width') || $height < Config::get('image_uploads.height')) {
+        $minWidth = Config::get('image_uploads.width');
+        $minHeight = Config::get('image_uploads.height');
+
+        if ($width < $minWidth || $height < $minHeight) {
             $result = false;
-            $message = "The image you have uploaded does not meet the minimum 
-                resolution requirements. Please ensure your image is at least 600px 
-                wide, by 300px high. Please either select another image or alternatively 
-                click \"Use default image\" and a default background image will be applied.";
-        } elseif ($ratio < Config::get('image_uploads.aspect')) {
-            $message = "The image you have uploaded does not meet the recommended 
-                aspect ratio of 2:1. This may lead to your image not being displayed 
-                as intended. Please either select another image or alternatively click 
-                \"Use this image\" and we will proceed with the image you have provided.";
+            $message = "The image you have uploaded does not meet the minimum resolution requirements. "
+                . "Please ensure your image is at least {$minWidth}px wide by {$minHeight}px high. "
+                . "Please either select another image or alternatively click \"Use default image\" "
+                . "and a default background image will be applied.";
         }
 
         return [

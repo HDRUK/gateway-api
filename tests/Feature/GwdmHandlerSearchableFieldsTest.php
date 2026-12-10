@@ -75,41 +75,13 @@ class GwdmHandlerSearchableFieldsTest extends TestCase
         return ['gwdmVersion' => '2.3', 'metadata' => $metadata];
     }
 
-    public function test_indexes_the_contract_filters_of_a_cohort_biobank_record(): void
+    // A partner's own filters come from its extension, not the GWDM handler
+    // (see Tests\Unit\Partners\Abpi\AbpiExtensionTest).
+    public function test_leaves_a_partners_own_filters_to_its_extension(): void
     {
         $fields = (new GwdmHandlerFactory())->resolve('2.3')->toSearchableFields($this->abpiEnvelope());
 
-        $this->assertSame(['Cardiovascular', 'Metabolic & diabetes'], $fields['abpiTherapeuticArea']);
-        $this->assertSame(['Blood', 'DNA / RNA'], $fields['abpiSampleType']);
-        $this->assertSame(
-            ['Questionnaires & lifestyle', 'Physical measurements', 'Biomarkers & lab tests'],
-            $fields['abpiDataHeld']
-        );
-        $this->assertSame('No', $fields['abpiDataLinkage']);
-        $this->assertSame('Yes', $fields['abpiIndustryAccess']);
-    }
-
-    public function test_drops_the_filters_the_contract_does_not_ask_for(): void
-    {
-        $fields = (new GwdmHandlerFactory())->resolve('2.3')->toSearchableFields($this->abpiEnvelope());
-
-        foreach (['abpiFundingSourceType', 'abpiFollowUp', 'abpiEhrLink'] as $dropped) {
-            $this->assertArrayNotHasKey($dropped, $fields);
-        }
-    }
-
-    public function test_a_record_without_abpi_answers_indexes_them_as_null(): void
-    {
-        $envelope = $this->abpiEnvelope();
-        data_forget($envelope, 'metadata.abpi.consentAndAccess');
-        data_forget($envelope, 'metadata.abpi.diseaseAreaSamplesAndData.sampleTypes');
-
-        $fields = (new GwdmHandlerFactory())->resolve('2.3')->toSearchableFields($envelope);
-
-        $this->assertNull($fields['abpiSampleType']);
-        $this->assertNull($fields['abpiIndustryAccess']);
-        $this->assertNull($fields['abpiDataLinkage']);
-        $this->assertSame(['Cardiovascular', 'Metabolic & diabetes'], $fields['abpiTherapeuticArea']);
+        $this->assertEmpty(preg_grep('/^abpi/', array_keys($fields)));
     }
 
     public function test_a_cohort_biobank_record_is_a_searchable_dataset(): void

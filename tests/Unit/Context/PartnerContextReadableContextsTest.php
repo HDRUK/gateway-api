@@ -25,6 +25,24 @@ class PartnerContextReadableContextsTest extends TestCase
         Feature::deactivate(array_values(PartnerContext::CROSS_CONTEXT_FLAGS));
     }
 
+    public function test_listed_contexts_leave_out_own_page_contexts_unless_asked_for(): void
+    {
+        Feature::activate(['RenderSchemaCRUK', 'RenderSchemaABPI']);
+
+        $this->assertSame(['HDRUK', 'CRUK'], PartnerContext::listedContextsFor('HDRUK'));
+        $this->assertSame(['HDRUK', 'CRUK', 'ABPI'], PartnerContext::listedContextsFor('HDRUK', ['ABPI']));
+    }
+
+    public function test_asking_for_an_own_page_context_never_reads_past_its_flag(): void
+    {
+        $this->assertSame(['HDRUK'], PartnerContext::listedContextsFor('HDRUK', ['ABPI']));
+    }
+
+    public function test_a_partner_isolated_to_an_own_page_context_still_lists_it(): void
+    {
+        $this->assertSame(['ABPI'], PartnerContext::listedContextsFor('ABPI'));
+    }
+
     public function test_hdruk_is_restricted_to_itself_when_no_flags_are_active(): void
     {
         $this->assertSame(['HDRUK'], PartnerContext::readableContextsFor('HDRUK'));

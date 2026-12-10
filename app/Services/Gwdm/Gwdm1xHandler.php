@@ -58,10 +58,11 @@ class Gwdm1xHandler extends GwdmMetadataHandler
 
     public function prepareMetadata(array $gwdm, Dataset $dataset, Team $team, int $versionNumber): array
     {
-        $required = $this->buildRequiredBlock($dataset, $versionNumber);
-        // DB-derived values win over whatever TRASER returned for the same keys
-        $gwdm['required']             = array_merge($gwdm['required'] ?? [], $required);
-        $gwdm['summary']['publisher'] = $this->buildPublisher($team, $gwdm['summary']['publisher'] ?? []);
+        $gwdm['required'] = $this->buildRequiredBlock($dataset, $versionNumber);
+        $gwdm['summary']['publisher'] = [
+            'publisherId' => $team->pid,
+            'publisherName' => $team->name,
+        ];
 
         return $gwdm;
     }

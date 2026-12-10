@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Services\Abpi;
+namespace App\Partners\Abpi;
 
 use InvalidArgumentException;
 
@@ -23,6 +23,10 @@ use InvalidArgumentException;
  *    becomes the title, otherwise the title is the address itself. A bare
  *    "www." address gets https://, and spaces typed into an address are
  *    encoded as %20.
+ *  - "Clinical and supplementary data" is one column from the 2026-12-04
+ *    survey (v3) on. Earlier surveys split it into "Type(s) of clinical data"
+ *    and "Supplementary data available"; those spreadsheets are rejected for
+ *    the missing column rather than half-imported.
  */
 class AbpiSurveyConverter
 {
@@ -56,8 +60,7 @@ class AbpiSurveyConverter
         'Therapeutic area' => ['diseaseAreaSamplesAndData.therapeuticArea', 'text'],
         'Therapeutic area focus' => ['diseaseAreaSamplesAndData.therapeuticAreaFocus', 'text'],
         'Type(s) of biological sample collected' => ['diseaseAreaSamplesAndData.sampleTypes', 'text'],
-        'Type(s) of clinical data' => ['diseaseAreaSamplesAndData.clinicalDataTypes', 'text'],
-        'Supplementary data available' => ['diseaseAreaSamplesAndData.supplementaryData', 'text'],
+        'Clinical and supplementary data' => ['diseaseAreaSamplesAndData.clinicalDataTypes', 'text'],
         'Other (samples and data)' => ['diseaseAreaSamplesAndData.other', 'text'],
         'Consent model' => ['consentAndAccess.consentModel', 'text'],
         'Access model' => ['consentAndAccess.accessModel', 'text'],
