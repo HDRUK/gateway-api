@@ -2,12 +2,12 @@
 
 namespace App\Services\Search;
 
+use App\Contracts\EmbeddedDocumentIndex;
 use App\Models\DatasetVersion;
 use App\Services\DatasetService;
 use App\Services\Gwdm\GwdmHandlerFactory;
 use App\Services\Search\SearchTraits\IndexesEmbeddedDocuments;
 use App\Services\TypesenseService;
-use App\Contracts\EmbeddedDocumentIndex;
 
 /**
  * The Typesense collection behind summary metadata search: one document per field in the summary section.metadata.
@@ -19,9 +19,7 @@ class MetadataSummaryIndex implements EmbeddedDocumentIndex
 {
     use IndexesEmbeddedDocuments;
 
-    public function __construct(private readonly TypesenseService $typesense)
-    {
-    }
+    public function __construct(private readonly TypesenseService $typesense) {}
 
     public static function configKey(): string
     {
@@ -59,7 +57,7 @@ class MetadataSummaryIndex implements EmbeddedDocumentIndex
                 ['name' => 'populationSize', 'type' => 'int32', 'optional' => true],
                 ['name' => 'inPipeline', 'type' => 'string', 'optional' => true, 'facet' => true],
 
-                // Matched by words only (MetadataSummarySearch::queryBy), not embedded,
+                // Matched by words only, not embedded,
                 ['name' => 'structuralTableNames', 'type' => 'string[]', 'optional' => true],
                 ['name' => 'structuralColumnNames', 'type' => 'string[]', 'optional' => true],
                 ['name' => 'structuralColumnDescriptions', 'type' => 'string[]', 'optional' => true],
@@ -131,7 +129,7 @@ class MetadataSummaryIndex implements EmbeddedDocumentIndex
      * This text is embedded, matched by keyword and returned as the match
      * snippet, so it's cleaned first. Empty fields are left out.
      *
-     * @return array<string, string>  text by field name
+     * @return array<string, string> text by field name
      */
     private function fieldTexts(DatasetVersion $version, array $envelope, array $fields): array
     {

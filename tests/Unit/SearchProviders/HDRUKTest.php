@@ -1342,7 +1342,7 @@ class HDRUKTest extends TestCase
                 && $params['highlight_fields'] === 'abstract,description'))
             ->andReturn(['hits' => [
                 ['document' => ['dataset_id' => '7'],
-                 'highlight' => ['abstract' => ['snippet' => 'childhood <em>asthma</em>']]],
+                    'highlight' => ['abstract' => ['snippet' => 'childhood <em>asthma</em>']]],
             ]]);
 
         $hits = $this->invokeWithKeywordHighlights([
@@ -1403,5 +1403,68 @@ class HDRUKTest extends TestCase
         $this->app->instance(TypesenseService::class, $mockService);
 
         (new HDRUK())->search('asthma', 'datasets', []);
+    }
+
+    // --- analytics log and export -------------------------------------------
+
+    public function test_analytics_logs_that_the_search_was_semantic_not_the_ids(): void
+    {
+        $this->enableSemanticSearch();
+        $this->mockSemanticSearch(range(1, 200));
+        $this->mockTypesenseServiceExpectingSearches(fn ($searches) => true);
+
+        (new HDRUK)->search('asthma', 'datasets', []);
+
+        Queue::assertPushed(LogSearchAnalytics::class, function ($job) {
+            $data = $this->getSearchAnalyticsData($job);
+
+            return $data->searchTerm === 'asthma' && $data->filters['semantic'] === true;
+        });
+    }
+
+    public function test_analytics_for_a_keyword_search_has_no_semantic_entry(): void
+    {
+        // Regression: keyword searches log exactly what they did before.
+        Feature::deactivate(HDRUK::SEMANTIC_SEARCH_FLAG);
+        $this->mockTypesenseServiceExpectingSearches(fn ($searches) => true);
+
+        (new HDRUK)->search('asthma', 'datasets', []);
+
+        Queue::assertPushed(LogSearchAnalytics::class, function ($job) {
+            return ! array_key_exists('semantic', $this->getSearchAnalyticsData($job)->filters);
+        });
+    }
+
+    public function test_export_uses_the_semantic_matches_in_meaning_order(): void
+    {
+        // multiSearch, not rawSearch: the id list and sort are too long for a
+        // GET query string (Typesense's 4,000-character limit, Step 1c).
+        $this->enableSemanticSearch();
+        $this->mockSemanticSearch([7, 3]);
+        $mockService = Mockery::mock(TypesenseService::class);
+        $mockService->shouldNotReceive('rawSearch');
+        $mockService->shouldReceive('multiSearch')
+            ->once()
+            ->with(Mockery::on(fn ($searches) => $searches[0]['q'] === '*'
+                && str_contains($searches[0]['filter_by'] ?? '', 'dataset_id:=[7,3]')
+                && ($searches[0]['sort_by'] ?? null) === '_eval([(dataset_id:=7):2,(dataset_id:=3):1]):desc'))
+            ->andReturn(['results' => [['hits' => []]]]);
+        $this->app->instance(TypesenseService::class, $mockService);
+
+        (new HDRUK)->export('asthma', 'datasets', [], 100);
+    }
+
+    public function test_a_failed_semantic_export_throws_rather_than_exporting_nothing(): void
+    {
+        // export() promises to throw on a Typesense failure; multiSearch reports
+        // errors inside each result instead of throwing.
+        $this->enableSemanticSearch();
+        $this->mockSemanticSearch([7]);
+        $mockService = Mockery::mock(TypesenseService::class);
+        $mockService->shouldReceive('multiSearch')->andReturn(['results' => [['error' => 'boom', 'code' => 500]]]);
+        $this->app->instance(TypesenseService::class, $mockService);
+
+        $this->expectException(\RuntimeException::class);
+        (new HDRUK)->export('asthma', 'datasets', [], 100);
     }
 }

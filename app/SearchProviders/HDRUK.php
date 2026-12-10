@@ -163,17 +163,31 @@ class HDRUK implements SearchProvider
     {
         $modelClass = self::TYPESENSE_MODEL_MAP[$type];
         $model      = new $modelClass();
-        $filterBy   = implode(' && ', $this->filterClauses($type, $params));
-
-        $result = app(TypesenseService::class)->rawSearch(
-            $model->searchableAs(),
-            $query,
-            array_merge(
-                $this->baseSearchParameters($model),
-                ['per_page' => $limit, 'page' => 1],
-                $filterBy !== '' ? ['filter_by' => $filterBy] : []
-            )
+        $semanticIds = $this->semanticDatasetIds($query, $type);
+        $filterBy = implode(' && ', $this->filterClauses($type, $params, $semanticIds));
+        $searchParams = array_merge(
+            $this->baseSearchParameters($model),
+            ['per_page' => $limit, 'page' => 1],
+            $filterBy !== '' ? ['filter_by' => $filterBy] : []
         );
+
+        if ($semanticIds === null) {
+            // Keyword export
+            $result = app(TypesenseService::class)->rawSearch($model->searchableAs(), $query, $searchParams);
+        } else {
+            // multiSearch sends a POST body: the id list and its sort are too
+            // long for rawSearch's GET (Typesense allows 4,000 characters).
+            $result = app(TypesenseService::class)->multiSearch([array_merge(
+                ['collection' => $model->searchableAs(), 'q' => '*'],
+                $searchParams,
+                ! empty($semanticIds) ? ['sort_by' => $this->semanticSort($semanticIds)] : []
+            )])['results'][0] ?? [];
+
+            // multiSearch reports a failure inside the result rather than throwing.
+            if (isset($result['error'])) {
+                throw new \RuntimeException("Typesense semantic export failed: {$result['error']}");
+            }
+        }
 
         return array_values($this->hydrate($this->mapHitsToElastic($result['hits'] ?? [], $type), $type));
     }
@@ -321,7 +335,7 @@ class HDRUK implements SearchProvider
             $clauses['variables'] = 'dataset_id:=[' . implode(',', array_map('intval', $ids ?: [0])) . ']';
         }
 
-        // Datasets the summary index matched to the search text. 
+        // Datasets the summary index matched to the search text.
         // Keyed apart from the facet fields, and with no match it
         // filters to nothing. Their order is applied separately, as the sort.
         if ($semanticIds !== null) {
@@ -615,15 +629,22 @@ class HDRUK implements SearchProvider
         // rendered; drops on other pages aren't visible without hydrating them.
         $total       = max(0, ($result['found'] ?? 0) - (count($elasticHits) - count($hydrated)));
 
+        // The terms say what was asked; the clauses' id lists (up to 250 per
+        // term) would only bloat the log. The semantic text is already the
+        // searchTerm, so just record that it was searched by meaning.
+        $loggedFilters = $clauses;
+        if (isset($clauses['variables'])) {
+            $loggedFilters['variables'] = $this->variableTerms($type, $params);
+        }
+        if (isset($clauses['semantic'])) {
+            $loggedFilters['semantic'] = true;
+        }
+
         LogSearchAnalytics::dispatch(new SearchAnalyticsData(
             uuid: (string) Str::uuid(),
             entityType: $type,
             searchTerm: $query,
-            // The terms say what was asked; the clause's id list (up to 250
-            // per term) would only bloat the log.
-            filters: isset($clauses['variables'])
-                ? array_merge($clauses, ['variables' => $this->variableTerms($type, $params)])
-                : $clauses,
+            filters: $loggedFilters,
             dataSource: $params['dataSource'] ?? 'HDRUK',
             entityIds: $entityIds,
             entitiesReturned: $total,
