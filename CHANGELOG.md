@@ -1,3 +1,14 @@
+## [2.61.0](https://github.com/HDRUK/gateway-api/compare/v2.60.0...v2.61.0) (2026-12-10)
+
+### ✨ Features
+
+* **GAT-9632:** V2 dataset creates save through the dataset pipeline ([d739346](https://github.com/HDRUK/gateway-api/commit/d7393468b93da4ac13c2ee91f678d41c37774ff1)), closes [GAT-9632](undefinedGAT-9632)
+* **GAT-9632:** V2 dataset updates save through the dataset pipeline ([e9f144b](https://github.com/HDRUK/gateway-api/commit/e9f144bcee71debd42e78f8f9887150747d60929)), closes [GAT-9632](undefinedGAT-9632)
+* **GAT-9832:** 3 - Implements some small changes from stakeholder feedback. (#1960) ([60dd4d7](https://github.com/HDRUK/gateway-api/commit/60dd4d7959aaee2767a10bb83d30b8ea6eddb3cd)), closes [GAT-9832](undefinedGAT-9832)
+* **GAT-9832:** Addresses latest datasets appearing in main search re… (#1958) ([87d769e](https://github.com/HDRUK/gateway-api/commit/87d769e5cc742d7dd4fe7186294c5dd1d32b7590)), closes [GAT-9832](undefinedGAT-9832)
+* **GAT-9964:** Accept square team logos and collection images on upload (#1957) ([66b309f](https://github.com/HDRUK/gateway-api/commit/66b309fabd78114855e5f44d330edf0e33ac3d6c)), closes [GAT-9964](undefinedGAT-9964)
+* **GAT-9970:** ABPI changes for updated v3 spreadsheet (#1964) ([493c2e6](https://github.com/HDRUK/gateway-api/commit/493c2e61d055bd3f96b141a012f63227f93e3903)), closes [GAT-9970](undefinedGAT-9970)
+
 ## [2.60.0](https://github.com/HDRUK/gateway-api/compare/v2.59.0...v2.60.0) (2026-12-03)
 
 ### ✨ Features
