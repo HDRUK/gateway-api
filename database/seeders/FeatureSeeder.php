@@ -45,6 +45,10 @@ class FeatureSeeder extends Seeder
         // Tokenised share links for anonymous collaborative dataset
         // onboarding (DatasetCollabController). Off = collab routes 404.
         'CollaborativeMetadataOnboarding' => false,
+        // Dataset searches with text use the metadata summary (semantic) search,
+        // with keyword search as the fallback (HDRUK::semanticDatasetIds).
+        // Off = keyword search only, as before.
+        'SemanticDatasetSearch' => false,
     ];
 
     public function run(): void

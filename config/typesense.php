@@ -2,6 +2,7 @@
 
 return [
 
+    'search_rate_limit' => (int) env('TYPESENSE_SEARCH_RATE_LIMIT', 30),
     // Facet fields per type, comma-delimited for Typesense's facet_by param.
     // Must match `facet => true` in the corresponding model's typesenseCollectionSchema().
     // Partner extensions' facet fields are added to datasets' at search time
@@ -81,6 +82,12 @@ return [
         // Cosine distance; lower is closer. 0.70 keeps "GHQ-12 total score"
         // for "mental health" but drops "employment status".
         'distance_threshold' => (float) env('TYPESENSE_VARIABLES_DISTANCE', 0.70),
+        // Typo tolerance for the keyword half of the hybrid search.
+        'num_typos'          => (int) env('TYPESENSE_VARIABLES_NUM_TYPOS', 1),
+        // Nearest neighbours the vector half considers before the distance cut-off.
+        'vector_candidates'  => (int) env('TYPESENSE_VARIABLES_VECTOR_CANDIDATES', 2000),
+        // Datasets one term can reach (Typesense caps per_page at 250).
+        'hits_per_term'      => (int) env('TYPESENSE_VARIABLES_HITS_PER_TERM', 250),
         'max_terms'          => 6,
         'max_datasets'       => 50,
         'per_dataset'        => 25,
@@ -89,6 +96,30 @@ return [
         // each allowed this many seconds.
         'import_batch_size'  => (int) env('TYPESENSE_VARIABLES_IMPORT_BATCH_SIZE', 100),
         'import_timeout'     => (int) env('TYPESENSE_VARIABLES_IMPORT_TIMEOUT', 120),
+    ],
+
+
+    // metadata.summary search: one document per summary field, matched
+    // by meaning through Typesense's built-in embedding model.
+    'summary_embedding_config' => [
+        'enabled'            => env('TYPESENSE_SUMMARY_EMBEDDING_ENABLED', false),
+        'collection'         => 'metadata_summary',
+        'model'              => env('TYPESENSE_SUMMARY_EMBEDDING_MODEL', 'ts/gte-small'),
+        'distance_threshold' => (float) env('TYPESENSE_SUMMARY_EMBEDDING_DISTANCE', 0.19),
+        'num_typos'          => (int) env('TYPESENSE_SUMMARY_EMBEDDING_NUM_TYPOS', 2),
+        'vector_candidates'  => (int) env('TYPESENSE_SUMMARY_EMBEDDING_VECTOR_CANDIDATES', 2000),
+        // Datasets one term can reach (Typesense caps per_page at 250).
+        'hits_per_term'      => (int) env('TYPESENSE_SUMMARY_EMBEDDING_HITS_PER_TERM', 250),
+        'partners'           => '', //empty indexes every partner
+        'max_terms'          => 6,
+        'max_datasets'       => 50,
+        'per_dataset'        => 5,
+
+        // Typesense embeds as it imports, so a large dataset in one request
+        // can outlast a proxy's timeout. Documents go in batches instead,
+        // each allowed this many seconds.
+        'import_batch_size'  => (int) env('TYPESENSE_SUMMARY_EMBEDDING_IMPORT_BATCH_SIZE', 100),
+        'import_timeout'     => (int) env('TYPESENSE_SUMMARY_EMBEDDING_IMPORT_TIMEOUT', 120),
     ],
 
 ];
