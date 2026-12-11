@@ -72,8 +72,11 @@ class DatasetVersionSchemaChangeTest extends TestCase
                 ['metadata' => $metadata, 'status' => Dataset::STATUS_DRAFT],
                 $user->id,
                 DatasetOrigin::MANUAL,
+                SourceSchema::unknown(),
                 Partner::HDRUK,
                 targetGwdmVersion: $gwdmVersion,
+                validateInput: false,
+                validateOutput: false,
             );
 
             return DatasetVersion::where('dataset_id', $datasetId)->where('version', 2)->firstOrFail();
@@ -134,8 +137,11 @@ class DatasetVersionSchemaChangeTest extends TestCase
             ['metadata' => $metadata, 'status' => Dataset::STATUS_ACTIVE],
             $user->id,
             DatasetOrigin::MANUAL,
+            SourceSchema::unknown(),
             Partner::HDRUK,
             targetGwdmVersion: '2.0',
+            validateInput: true,
+            validateOutput: true,
         );
 
         $v2 = DatasetVersion::where('dataset_id', $datasetId)->where('version', 2)->first();
@@ -149,8 +155,11 @@ class DatasetVersionSchemaChangeTest extends TestCase
             ['metadata' => $this->getMetadataV2p1(), 'status' => Dataset::STATUS_ACTIVE],
             $user->id,
             DatasetOrigin::MANUAL,
+            SourceSchema::unknown(),
             Partner::HDRUK,
             targetGwdmVersion: '2.1',
+            validateInput: true,
+            validateOutput: true,
         );
 
         $v3 = DatasetVersion::where('dataset_id', $datasetId)->where('version', 3)->first();

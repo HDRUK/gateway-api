@@ -21,6 +21,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Http\JsonResponse;
 use App\Services\DatasetService;
+use App\Services\Gwdm\SourceSchema;
 use App\Services\Gwdm\SavedBy;
 use App\Exceptions\DatasetNotPublishableException;
 use App\Http\Controllers\Controller;
@@ -173,10 +174,11 @@ class DatasetController extends Controller
                 input: $input,
                 userId: $userId,
                 origin: $origin,
+                sourceSchema: SourceSchema::declared($input['metadata']['schemaModel'] ?? null, $input['metadata']['schemaVersion'] ?? null),
                 partnerContext: $requestedPartner,
                 targetGwdmVersion: $this->gwdmVersionContext->targetVersion(),
-                validateInput: $request->boolean('validate_input', true),
-                validateOutput: $request->boolean('validate_output', true),
+                validateInput: $input['status'] !== Dataset::STATUS_DRAFT && $request->boolean('validate_input', true),
+                validateOutput: $input['status'] !== Dataset::STATUS_DRAFT && $request->boolean('validate_output', true),
             );
 
             Auditor::log([

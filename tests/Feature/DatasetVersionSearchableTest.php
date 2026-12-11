@@ -77,8 +77,11 @@ class DatasetVersionSearchableTest extends TestCase
             ['metadata' => $metadata, 'status' => Dataset::STATUS_ACTIVE],
             $user->id,
             DatasetOrigin::MANUAL,
+            SourceSchema::unknown(),
             Partner::HDRUK,
             targetGwdmVersion: '2.0',
+            validateInput: true,
+            validateOutput: true,
         );
 
         $v2 = DatasetVersion::where('dataset_id', $datasetId)->where('version', 2)->first();
