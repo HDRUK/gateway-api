@@ -169,7 +169,7 @@ class FederatedDatasetJobsTest extends TestCase
             1,
         );
 
-        $job->handle(app(GatewayMetadataIngestionService::class));
+        $job->handle(app(GatewayMetadataIngestionService::class), app(DatasetService::class));
 
         $this->assertDatabaseHas('federation_job_runs', [
             'pid' => 'existing-pid',
@@ -212,7 +212,7 @@ class FederatedDatasetJobsTest extends TestCase
 
         $job = new ArchiveFederatedDatasetsChunk($federation, ['archive-me-1', 'archive-me-2']);
 
-        $job->handle(app(GatewayMetadataIngestionService::class));
+        $job->handle(app(GatewayMetadataIngestionService::class), app(DatasetService::class));
 
         $this->assertSame(Dataset::STATUS_ARCHIVED, $first->fresh()->status);
         $this->assertSame(Dataset::STATUS_ARCHIVED, $second->fresh()->status);
@@ -224,7 +224,7 @@ class FederatedDatasetJobsTest extends TestCase
 
         $job = new ArchiveFederatedDatasetsChunk($federation, ['never-existed']);
 
-        $job->handle(app(GatewayMetadataIngestionService::class));
+        $job->handle(app(GatewayMetadataIngestionService::class), app(DatasetService::class));
 
         $this->assertDatabaseMissing('datasets', ['pid' => 'never-existed']);
     }

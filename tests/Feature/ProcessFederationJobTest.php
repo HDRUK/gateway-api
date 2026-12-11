@@ -630,7 +630,8 @@ class ProcessFederationJobTest extends TestCase
             $mockGsms,
             $mockGmi,
             'test-job-uuid',
-            1
+            1,
+            app(DatasetService::class),
         );
 
         $record = \App\Models\FederationJobRun::where('pid', 'existing-pid')->first();
@@ -983,6 +984,7 @@ class ProcessFederationJobTest extends TestCase
             $gmi,
             'job-uuid-update-success',
             1,
+            app(DatasetService::class),
         );
 
         $this->assertTrue($updated);

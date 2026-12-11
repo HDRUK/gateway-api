@@ -91,8 +91,11 @@ class DatasetSpatialCoverageTest extends TestCase
             ['metadata' => $updateMetadata, 'status' => Dataset::STATUS_ACTIVE],
             $user->id,
             DatasetOrigin::MANUAL,
+            SourceSchema::unknown(),
             Partner::HDRUK,
             targetGwdmVersion: '2.0',
+            validateInput: true,
+            validateOutput: true,
         );
 
         $regionsV2 = collect(Dataset::find($datasetId)->allSpatialCoverages)->pluck('region')->all();
@@ -118,8 +121,11 @@ class DatasetSpatialCoverageTest extends TestCase
             ['metadata' => $metadata, 'status' => Dataset::STATUS_ACTIVE],
             $user->id,
             DatasetOrigin::MANUAL,
+            SourceSchema::unknown(),
             Partner::HDRUK,
             targetGwdmVersion: '2.0',
+            validateInput: true,
+            validateOutput: true,
         );
     }
 

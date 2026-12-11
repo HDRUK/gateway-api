@@ -70,8 +70,11 @@ class DatasetVersionPublishSideEffectsTest extends TestCase
             ['metadata' => $this->getMetadataV2p0(), 'status' => Dataset::STATUS_ACTIVE],
             $user->id,
             DatasetOrigin::MANUAL,
+            SourceSchema::unknown(),
             Partner::HDRUK,
             targetGwdmVersion: '2.0',
+            validateInput: true,
+            validateOutput: true,
         );
 
         $this->assertSame(1, DatasetVersion::where('dataset_id', $created['dataset_id'])->count());

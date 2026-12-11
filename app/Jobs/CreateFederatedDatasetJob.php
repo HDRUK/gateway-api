@@ -38,7 +38,7 @@ class CreateFederatedDatasetJob implements ShouldQueue
         $this->onQueue('federation');
     }
 
-    public function handle(GatewayMetadataIngestionService $gmi, DatasetService $datasets): void
+    public function handle(GatewayMetadataIngestionService $gmi, DatasetService $datasetService): void
     {
         if ($this->batch()?->cancelled()) {
             return;
@@ -66,7 +66,7 @@ class CreateFederatedDatasetJob implements ShouldQueue
             $gmi,
             $this->jobUuid,
             $this->attempts,
-            $datasets,
+            $datasetService,
         );
     }
 
