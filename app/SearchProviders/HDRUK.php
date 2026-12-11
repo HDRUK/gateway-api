@@ -754,12 +754,12 @@ class HDRUK implements SearchProvider
      * leaving out the own-page contexts (ABPI) unless this search's own
      * partnerContext filter asks for them.
      *
-     * Only applies to the 'datasets' type; other entity types don't carry a
-     * partner_context column and shouldn't be filtered.
+     * Applies to entity types that store partner_context: datasets, tools
+     * and publications.
      */
     private function buildPartnerContextFilter(string $type, array $params = []): ?string
     {
-        if ($type !== 'datasets') {
+        if (!in_array($type, ['datasets', 'tools', 'publications'], true)) {
             return null;
         }
 

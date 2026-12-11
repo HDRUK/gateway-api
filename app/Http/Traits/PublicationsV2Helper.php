@@ -2,6 +2,8 @@
 
 namespace App\Http\Traits;
 
+use App\Context\PartnerContext;
+use App\Exceptions\NotFoundException;
 use App\Models\Dataset;
 use App\Models\DurHasPublication;
 use App\Models\Keyword;
@@ -17,9 +19,13 @@ trait PublicationsV2Helper
     public function getPublicationById(int $publicationId)
     {
 
-        $publication = Publication::with(['tools', 'durs', 'collections', 'keywords:id,name'])
+        $publication = Publication::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->with(['tools', 'durs', 'collections', 'keywords:id,name'])
             ->where(['id' => $publicationId])
             ->first();
+
+        if (!$publication) {
+            throw new NotFoundException();
+        }
 
         $publication->setAttribute('datasets', $publication->allDatasets);
         $publication->setRelation('keywords', $publication->keywords->pluck('name'));

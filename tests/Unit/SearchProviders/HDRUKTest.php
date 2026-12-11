@@ -766,6 +766,21 @@ class HDRUKTest extends TestCase
         (new HDRUK())->search('asthma', 'datasets', []);
     }
 
+    public function test_tool_and_publication_search_filters_by_the_active_partner(): void
+    {
+        Feature::deactivate(array_values(PartnerContext::CROSS_CONTEXT_FLAGS));
+
+        $this->mockTypesenseServiceExpectingSearches(fn ($searches) =>
+            ($searches[0]['filter_by'] ?? null) === 'partnerContext:=`HDRUK`', false);
+
+        (new HDRUK())->search('nlp', 'tools', []);
+
+        $this->mockTypesenseServiceExpectingSearches(fn ($searches) =>
+            ($searches[0]['filter_by'] ?? null) === 'partnerContext:=`HDRUK`', false);
+
+        (new HDRUK())->search('asthma', 'publications', []);
+    }
+
     /**
      * The ABPI landing page scopes on partnerContext. The caller's filter is
      * ANDed with the partner scope, so it can narrow results but never read a

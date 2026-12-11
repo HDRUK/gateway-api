@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V2;
 
+use App\Context\PartnerContext;
 use Config;
 use Auditor;
 use Exception;
@@ -17,7 +18,6 @@ use App\Models\ToolHasTypeCategory;
 use App\Http\Controllers\Controller;
 use App\Exceptions\NotFoundException;
 use App\Models\DatasetVersionHasTool;
-use App\Exceptions\UnauthorizedException;
 use App\Models\ToolHasProgrammingPackage;
 use App\Http\Traits\RequestTransformation;
 use App\Models\ToolHasProgrammingLanguage;
@@ -98,7 +98,7 @@ class TeamToolController extends Controller
             $filterTitle = request('title', null);
 
             // Perform query for the matching tools with filters, sorting, and pagination
-            $tools = Tool::where([
+            $tools = Tool::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where([
                 'team_id' => $teamId,
                 'status' => strtoupper($status),
             ])
@@ -194,7 +194,7 @@ class TeamToolController extends Controller
         $this->checkAccess($request->all(), $teamId, null, 'team', $request->header());
 
         try {
-            $counts = Tool::where('team_id', $teamId)->applyCount();
+            $counts = Tool::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where('team_id', $teamId)->applyCount();
 
             Auditor::log([
                 'action_type' => 'GET',
@@ -450,6 +450,7 @@ class TeamToolController extends Controller
             $array = $this->checkEditArray($input, $arrayKeys);
             $array['name'] = formatCleanInput($input['name']);
             $array['team_id'] = $teamId;
+            $array['partner_context'] = app(PartnerContext::class)->getPartner();
 
             $tool = Tool::create($array);
             $toolId = $tool->id;
@@ -618,13 +619,17 @@ class TeamToolController extends Controller
 
         $currentUser = isset($jwtUser['id']) ? (int)$jwtUser['id'] : $userId;
 
-        $initTool = Tool::where('id', $id)->first();
+        $initTool = Tool::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where('id', $id)->first();
         if (!$initTool) {
-            throw new NotFoundException();
+            return response()->json([
+                'message' => Config::get('statuscodes.STATUS_NOT_FOUND.message'),
+            ], Config::get('statuscodes.STATUS_NOT_FOUND.code'));
         }
         $this->checkAccess($input, $initTool->team_id, null, 'team', $request->header());
         if ($initTool->team_id !== $teamId) {
-            throw new UnauthorizedException();
+            return response()->json([
+                'message' => Config::get('statuscodes.STATUS_UNAUTHORIZED.message'),
+            ], Config::get('statuscodes.STATUS_UNAUTHORIZED.code'));
         }
 
         try {
@@ -659,10 +664,7 @@ class TeamToolController extends Controller
             $array['team_id'] = $teamId;
             $array['user_id'] = $currentUser;
 
-            Tool::where([
-                'id' => $id,
-                'team_id' => $teamId,
-            ])->first()->update($array);
+            $initTool->update($array);
 
             ToolHasTag::where('tool_id', $id)->forceDelete();
             $this->insertToolHasTag($input['tag'], (int)$id);
@@ -825,13 +827,17 @@ class TeamToolController extends Controller
 
         $currentUser = isset($jwtUser['id']) ? (int)$jwtUser['id'] : $userId;
 
-        $initTool = Tool::where('id', $id)->first();
+        $initTool = Tool::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where('id', $id)->first();
         if (!$initTool) {
-            throw new NotFoundException();
+            return response()->json([
+                'message' => Config::get('statuscodes.STATUS_NOT_FOUND.message'),
+            ], Config::get('statuscodes.STATUS_NOT_FOUND.code'));
         }
         $this->checkAccess($input, $initTool->team_id, null, 'team', $request->header());
         if ($initTool->team_id !== $teamId) {
-            throw new UnauthorizedException();
+            return response()->json([
+                'message' => Config::get('statuscodes.STATUS_UNAUTHORIZED.message'),
+            ], Config::get('statuscodes.STATUS_UNAUTHORIZED.code'));
         }
 
         try {
@@ -857,10 +863,7 @@ class TeamToolController extends Controller
             }
             $array['team_id'] = $teamId;
 
-            Tool::where([
-                'id' => $id,
-                'team_id' => $teamId,
-            ])->first()->update($array);
+            $initTool->update($array);
 
             if (array_key_exists('tag', $input)) {
                 ToolHasTag::where('tool_id', $id)->forceDelete();
@@ -988,17 +991,21 @@ class TeamToolController extends Controller
         list($userId) = $this->getAccessorUserAndTeam($request);
         $input = $request->all();
         $jwtUser = $request->jwtUser();
-        $initTool = Tool::where([
+        $initTool = Tool::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where([
             'id' => $id,
             'team_id' => $teamId,
         ])->first();
 
         if (!$initTool) {
-            throw new NotFoundException();
+            return response()->json([
+                'message' => Config::get('statuscodes.STATUS_NOT_FOUND.message'),
+            ], Config::get('statuscodes.STATUS_NOT_FOUND.code'));
         }
         $this->checkAccess($input, $initTool->team_id, null, 'team', $request->header());
         if ($initTool->team_id !== $teamId) {
-            throw new UnauthorizedException();
+            return response()->json([
+                'message' => Config::get('statuscodes.STATUS_UNAUTHORIZED.message'),
+            ], Config::get('statuscodes.STATUS_UNAUTHORIZED.code'));
         }
 
         try {
@@ -1010,7 +1017,7 @@ class TeamToolController extends Controller
             PublicationHasTool::where('tool_id', $id)->delete();
             DurHasTool::where('tool_id', $id)->delete();
             CollectionHasTool::where('tool_id', $id)->delete();
-            Tool::where('id', $id)->delete();
+            Tool::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where('id', $id)->delete();
 
             Auditor::log([
                 'user_id' => isset($jwtUser['id']) ? (int) $jwtUser['id'] : $userId,

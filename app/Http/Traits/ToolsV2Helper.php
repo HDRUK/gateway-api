@@ -2,6 +2,7 @@
 
 namespace App\Http\Traits;
 
+use App\Context\PartnerContext;
 use Auditor;
 use Exception;
 use App\Models\Dur;
@@ -25,7 +26,7 @@ trait ToolsV2Helper
 {
     public function getToolById(int $toolId, ?int $teamId = null, ?int $userId = null, ?bool $onlyActive = false, ?bool $onlyActiveRelated = false, ?bool $trimmed = false)
     {
-        $tool = Tool::with([
+        $tool = Tool::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->with([
             'user',
             'tag',
             'team',
