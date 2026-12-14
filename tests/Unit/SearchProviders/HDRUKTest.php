@@ -1133,16 +1133,24 @@ class HDRUKTest extends TestCase
         Feature::activate(HDRUK::SEMANTIC_SEARCH_FLAG);
     }
 
-    /** Stands in for the summary index, returning $ids (best first). */
-    private function mockSemanticSearch(array $ids, ?array &$terms = null): void
+    /**
+     * Stands in for the summary index, returning $ids (best first). Pass
+     * $similarities (keyed by id) to choose each dataset's similarity.
+     */
+    private function mockSemanticSearch(array $ids, ?array &$terms = null, array $similarities = []): void
     {
+        $scores = [];
+        foreach ($ids as $id) {
+            $scores[$id] = $similarities[$id] ?? ['tier' => 'strong', 'distance' => 0.1, 'containsWords' => false];
+        }
+
         $mock = Mockery::mock(MetadataSummarySearch::class);
-        $mock->shouldReceive('matchingDatasetIds')
-            ->once() // used for the filter and the sort, asked once
-            ->andReturnUsing(function (array $sent) use ($ids, &$terms) {
+        $mock->shouldReceive('matchingSimilarities')
+            ->once() // used for the filter, the sort and the similarity, asked once
+            ->andReturnUsing(function (array $sent) use ($scores, &$terms) {
                 $terms = $sent;
 
-                return $ids;
+                return $scores;
             });
 
         $this->app->instance(MetadataSummarySearch::class, $mock);
@@ -1151,9 +1159,85 @@ class HDRUKTest extends TestCase
     private function expectNoSemanticSearch(): void
     {
         $mock = Mockery::mock(MetadataSummarySearch::class);
+        $mock->shouldNotReceive('matchingSimilarities');
         $mock->shouldNotReceive('matchingDatasetIds');
 
         $this->app->instance(MetadataSummarySearch::class, $mock);
+    }
+
+    /** Typesense returning $datasetIds as the main query's hits, and no highlights. */
+    private function mockTypesenseReturningDatasets(array $datasetIds): void
+    {
+        $hits = array_map(fn (int $id) => ['document' => ['id' => "v{$id}", 'dataset_id' => (string) $id]], $datasetIds);
+
+        $mockService = Mockery::mock(TypesenseService::class);
+        $mockService->shouldReceive('multiSearch')->once()
+            ->andReturnUsing(fn ($searches) => ['results' => array_merge(
+                [['found' => count($hits), 'hits' => $hits, 'facet_counts' => []]],
+                array_fill(0, count($searches) - 1, ['found' => 0, 'hits' => [], 'facet_counts' => []]),
+            )]);
+        $mockService->shouldReceive('rawSearch')->andReturn(['hits' => []]);
+
+        $this->app->instance(TypesenseService::class, $mockService);
+    }
+
+    private function invokeWithSimilarity(array $hits, ?array $similarities): array
+    {
+        $method = new \ReflectionMethod(HDRUK::class, 'withSimilarity');
+        $method->setAccessible(true);
+
+        return $method->invoke(new HDRUK, $hits, $similarities);
+    }
+
+    // --- similarity on each semantic result -------------------------------
+
+    public function test_keyword_hits_get_no_similarity_field(): void
+    {
+        // Keyword search has no comparable score, so the field is left out.
+        $hits = $this->invokeWithSimilarity([['_id' => '7', '_source' => []]], null);
+
+        $this->assertArrayNotHasKey('similarity', $hits[0]);
+    }
+
+    public function test_semantic_hits_carry_their_similarity(): void
+    {
+        $hits = $this->invokeWithSimilarity(
+            [['_id' => '7', '_source' => []], ['_id' => '3', '_source' => []]],
+            [
+                3 => ['tier' => 'exact', 'distance' => null, 'containsWords' => true],
+                7 => ['tier' => 'strong', 'distance' => 0.091, 'containsWords' => false],
+            ],
+        );
+
+        $this->assertSame(['tier' => 'strong', 'distance' => 0.091, 'containsWords' => false], $hits[0]['similarity']);
+        $this->assertSame(['tier' => 'exact', 'distance' => null, 'containsWords' => true], $hits[1]['similarity']);
+    }
+
+    public function test_analytics_logs_the_similarity_of_each_result_on_the_page(): void
+    {
+        $this->enableSemanticSearch();
+        $this->mockSemanticSearch([7, 3], similarities: [
+            7 => ['tier' => 'strong', 'distance' => 0.091, 'containsWords' => false],
+            3 => ['tier' => 'exact', 'distance' => null, 'containsWords' => true],
+        ]);
+        $this->mockTypesenseReturningDatasets([7, 3]);
+
+        (new HDRUK)->search('maternal mental health', 'datasets', []);
+
+        Queue::assertPushed(LogSearchAnalytics::class, fn ($job) => $this->getSearchAnalyticsData($job)->similarities === [
+            ['id' => 7, 'tier' => 'strong', 'distance' => 0.091],
+            ['id' => 3, 'tier' => 'exact', 'distance' => null],
+        ]);
+    }
+
+    public function test_a_keyword_search_logs_no_similarity(): void
+    {
+        Feature::deactivate(HDRUK::SEMANTIC_SEARCH_FLAG);
+        $this->mockTypesenseReturningDatasets([7, 3]);
+
+        (new HDRUK)->search('asthma', 'datasets', []);
+
+        Queue::assertPushed(LogSearchAnalytics::class, fn ($job) => $this->getSearchAnalyticsData($job)->similarities === []);
     }
 
     public function test_with_the_flag_off_dataset_search_is_keyword_search(): void
@@ -1291,7 +1375,7 @@ class HDRUKTest extends TestCase
         $this->enableSemanticSearch();
         Log::spy();
         $mock = Mockery::mock(MetadataSummarySearch::class);
-        $mock->shouldReceive('matchingDatasetIds')->once()->andThrow(new \RuntimeException('Typesense timeout'));
+        $mock->shouldReceive('matchingSimilarities')->once()->andThrow(new \RuntimeException('Typesense timeout'));
         $this->app->instance(MetadataSummarySearch::class, $mock);
 
         $this->mockTypesenseServiceExpectingSearches(fn ($searches) =>

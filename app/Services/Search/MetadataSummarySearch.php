@@ -44,6 +44,33 @@ class MetadataSummarySearch
         return 'embedding,structuralTableNames,structuralColumnNames,structuralColumnDescriptions';
     }
 
+    /**
+     * matchingDatasetScores() with a tier for display, best first:
+     *   exact   matched only by words that came back without a distance
+     *   strong  distance up to similarity_tiers.strong
+     *   good    up to similarity_tiers.good
+     *   weak    up to the cut-off (distance_threshold)
+     * The tiers depend on the model and cut-off: revisit them if either changes.
+     *
+     * @param  string[]  $terms
+     * @return array<int, array{tier: string, distance: float|null, containsWords: bool}>
+     */
+    public function matchingSimilarities(array $terms): array
+    {
+        $tiers = (array) static::setting('similarity_tiers', []);
+        $strong = (float) ($tiers['strong'] ?? 0.13);
+        $good = (float) ($tiers['good'] ?? 0.16);
+
+        return array_map(fn (array $score) => [
+            'tier' => match (true) {
+                $score['distance'] === null => 'exact',
+                $score['distance'] <= $strong => 'strong',
+                $score['distance'] <= $good => 'good',
+                default => 'weak',
+            },
+        ] + $score, $this->matchingDatasetScores($terms));
+    }
+
     protected function matchFields(array $document): array
     {
         return [

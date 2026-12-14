@@ -31,8 +31,11 @@ class SearchesEmbeddedDocumentsTest extends TestCase
         ]]);
     }
 
-    /** One Typesense hit: a document of a dataset. */
-    private function hit(int $datasetId, string $name, float $distance, int $tokensMatched = 0): array
+    /**
+     * One Typesense hit: a document of a dataset. A null distance is a word
+     * match that Typesense returned without a vector distance.
+     */
+    private function hit(int $datasetId, string $name, ?float $distance, int $tokensMatched = 0): array
     {
         return [
             'document' => [
@@ -45,8 +48,7 @@ class SearchesEmbeddedDocumentsTest extends TestCase
                 'text' => "Some {$name} text.",
             ],
             'text_match_info' => ['tokens_matched' => $tokensMatched],
-            'vector_distance' => $distance,
-        ];
+        ] + ($distance !== null ? ['vector_distance' => $distance] : []);
     }
 
     private function group(int $datasetId, array $hits): array
@@ -339,6 +341,80 @@ class SearchesEmbeddedDocumentsTest extends TestCase
         ]);
 
         $this->assertEqualsCanonicalizing([1, 2], $service->matchingDatasetIds(['bmi']));
+    }
+
+    public function test_matching_dataset_ids_are_best_first(): void
+    {
+        // Regression: the main search sorts by this order, so exposing the
+        // scores must not change it.
+        $service = $this->service([
+            ['grouped_hits' => [
+                $this->group(1, [$this->hit(1, 'far', 0.5)]),
+                $this->group(2, [$this->hit(2, 'words_only', null, tokensMatched: 1)]),
+                $this->group(3, [$this->hit(3, 'close', 0.1)]),
+            ]],
+        ]);
+
+        $this->assertSame([3, 1, 2], $service->matchingDatasetIds(['bmi']));
+    }
+
+    // --- Scores for each matching dataset (matchingDatasetScores) ----------
+
+    public function test_a_dataset_scores_its_closest_document(): void
+    {
+        $service = $this->service([
+            ['grouped_hits' => [
+                $this->group(1, [$this->hit(1, 'far', 0.5), $this->hit(1, 'close', 0.2)]),
+                $this->group(2, [$this->hit(2, 'middle', 0.3)]),
+            ]],
+        ]);
+
+        $this->assertSame([
+            1 => ['distance' => 0.2, 'containsWords' => false],
+            2 => ['distance' => 0.3, 'containsWords' => false],
+        ], $service->matchingDatasetScores(['bmi']));
+    }
+
+    public function test_a_word_match_without_a_distance_has_a_null_distance(): void
+    {
+        // Ranked as 1.0, but reported as "no distance", not as a far match.
+        $service = $this->service([
+            ['grouped_hits' => [$this->group(4, [$this->hit(4, 'bmi', null, tokensMatched: 1)])]],
+        ]);
+
+        $this->assertSame(
+            [4 => ['distance' => null, 'containsWords' => true]],
+            $service->matchingDatasetScores(['bmi']),
+        );
+    }
+
+    public function test_a_distance_wins_over_a_word_match_without_one(): void
+    {
+        $service = $this->service([
+            ['grouped_hits' => [$this->group(5, [
+                $this->hit(5, 'description', null, tokensMatched: 1),
+                $this->hit(5, 'keywords', 0.166),
+            ])]],
+        ]);
+
+        $this->assertSame(
+            [5 => ['distance' => 0.166, 'containsWords' => true]],
+            $service->matchingDatasetScores(['smoking']),
+        );
+    }
+
+    public function test_with_several_terms_the_weakest_term_decides(): void
+    {
+        // containsWords only when every term was found by its words.
+        $service = $this->service([
+            ['grouped_hits' => [$this->group(6, [$this->hit(6, 'first', 0.1, tokensMatched: 2)])]],
+            ['grouped_hits' => [$this->group(6, [$this->hit(6, 'second', 0.4)])]],
+        ]);
+
+        $this->assertSame(
+            [6 => ['distance' => 0.4, 'containsWords' => false]],
+            $service->matchingDatasetScores(['pregnancy outcomes', 'depression']),
+        );
     }
 
     public function test_matching_dataset_ids_are_scoped_to_the_partner(): void

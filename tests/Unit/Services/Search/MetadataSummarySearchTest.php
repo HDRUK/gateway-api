@@ -27,8 +27,11 @@ class MetadataSummarySearchTest extends TestCase
         ]);
     }
 
-    /** One Typesense hit: a summary field document of a dataset. */
-    private function hit(int $datasetId, string $field, float $distance, int $tokensMatched = 0, string $text = ''): array
+    /**
+     * One Typesense hit: a summary field document of a dataset. A null
+     * distance is a word match returned without a vector distance.
+     */
+    private function hit(int $datasetId, string $field, ?float $distance, int $tokensMatched = 0, string $text = ''): array
     {
         return [
             'document' => [
@@ -41,8 +44,7 @@ class MetadataSummarySearchTest extends TestCase
                 'text' => $text !== '' ? $text : "Some {$field} text.",
             ],
             'text_match_info' => ['tokens_matched' => $tokensMatched],
-            'vector_distance' => $distance,
-        ];
+        ] + ($distance !== null ? ['vector_distance' => $distance] : []);
     }
 
     private function group(int $datasetId, array $hits): array
@@ -92,6 +94,51 @@ class MetadataSummarySearchTest extends TestCase
             'matchedBy' => 'words',
             'distance' => 0.312,
         ]], $dataset['matches'][0]);
+    }
+
+    // --- Similarity tier of each matched dataset --------------------------
+
+    public function test_each_dataset_gets_a_tier_from_its_closest_document(): void
+    {
+        config(['typesense.summary_embedding_config.similarity_tiers' => ['strong' => 0.13, 'good' => 0.16]]);
+        $service = $this->service([['grouped_hits' => [
+            $this->group(1, [$this->hit(1, 'title', 0.25), $this->hit(1, 'keywords', 0.13)]),
+            $this->group(2, [$this->hit(2, 'abstract', 0.16)]),
+            $this->group(3, [$this->hit(3, 'description', 0.161)]),
+        ]]]);
+
+        // Each boundary belongs to the stronger tier; best first, as ranked.
+        $this->assertSame([
+            1 => ['tier' => 'strong', 'distance' => 0.13, 'containsWords' => false],
+            2 => ['tier' => 'good', 'distance' => 0.16, 'containsWords' => false],
+            3 => ['tier' => 'weak', 'distance' => 0.161, 'containsWords' => false],
+        ], $service->matchingSimilarities(['maternal mental health']));
+    }
+
+    public function test_a_word_match_without_a_distance_is_an_exact_match(): void
+    {
+        $service = $this->service([['grouped_hits' => [
+            $this->group(4, [$this->hit(4, 'description', null, tokensMatched: 3)]),
+        ]]]);
+
+        $this->assertSame(
+            [4 => ['tier' => 'exact', 'distance' => null, 'containsWords' => true]],
+            $service->matchingSimilarities(['maternal mental health']),
+        );
+    }
+
+    public function test_a_word_match_with_a_distance_keeps_its_tier(): void
+    {
+        // Containing the words is reported separately, not as a tier.
+        config(['typesense.summary_embedding_config.similarity_tiers' => ['strong' => 0.13, 'good' => 0.16]]);
+        $service = $this->service([['grouped_hits' => [
+            $this->group(902, [$this->hit(902, 'title', 0.115, tokensMatched: 1)]),
+        ]]]);
+
+        $this->assertSame(
+            [902 => ['tier' => 'strong', 'distance' => 0.115, 'containsWords' => true]],
+            $service->matchingSimilarities(['autism']),
+        );
     }
 
     // --- The query sent to Typesense --------------------------------------

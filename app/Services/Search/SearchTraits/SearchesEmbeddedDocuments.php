@@ -88,10 +88,34 @@ trait SearchesEmbeddedDocuments
      */
     public function matchingDatasetIds(array $terms): array
     {
+        return array_keys($this->matchingDatasetScores($terms));
+    }
+
+    /**
+     * The same datasets as matchingDatasetIds(), in the same order, keyed by
+     * id, each with how well it matched:
+     *   distance       its closest document's distance; with several terms,
+     *                  the weakest term's. Null when it matched only by words
+     *                  that came back without a distance.
+     *   containsWords  every term was found by its words, not only by meaning.
+     *
+     * @param  string[]  $terms
+     * @return array<int, array{distance: float|null, containsWords: bool}>
+     */
+    public function matchingDatasetScores(array $terms): array
+    {
         $terms = array_values($terms);
         [$matches] = $this->collectMatches($terms, $this->baseFilter(null));
 
-        return $this->rank($matches, count($terms), SearchMatch::ALL);
+        $scores = [];
+        foreach ($this->scored($matches, count($terms), SearchMatch::ALL) as $dataset) {
+            $scores[$dataset['id']] = [
+                'distance' => $dataset['distance'],
+                'containsWords' => $dataset['containsWords'],
+            ];
+        }
+
+        return $scores;
     }
 
     /**
@@ -211,22 +235,49 @@ trait SearchesEmbeddedDocuments
      */
     private function rank(array $matches, int $termCount, SearchMatch $match): array
     {
+        return array_column($this->scored($matches, $termCount, $match), 'id');
+    }
+
+    /**
+     * The datasets kept, best first, each with its ranking key and how well
+     * it matched (see matchingDatasetScores()). A missing distance ranks as
+     * 1.0, after every meaning match, but is reported as null.
+     */
+    private function scored(array $matches, int $termCount, SearchMatch $match): array
+    {
         $scored = [];
         foreach ($matches as $datasetId => $byTerm) {
             if ($match === SearchMatch::ALL && count($byTerm) < $termCount) {
                 continue;
             }
 
-            $distance = 0.0;
+            $rankDistance = 0.0;
+            $termDistances = [];
+            $containsWords = true;
             foreach ($byTerm as $documentMatches) {
-                $distance += min(array_map(fn ($v) => $v['distance'] ?? 1.0, $documentMatches));
+                $rankDistance += min(array_map(fn ($v) => $v['distance'] ?? 1.0, $documentMatches));
+
+                $known = array_filter(array_column($documentMatches, 'distance'), fn ($d) => $d !== null);
+                if ($known !== []) {
+                    $termDistances[] = min($known);
+                }
+                $containsWords = $containsWords
+                    && in_array('words', array_column($documentMatches, 'matchedBy'), true);
             }
-            $scored[] = [$datasetId, count($byTerm), $distance];
+
+            $scored[] = [
+                'id' => $datasetId,
+                'terms' => count($byTerm),
+                'rankDistance' => $rankDistance,
+                // The weakest term decides; null only when no term has a distance.
+                'distance' => $termDistances === [] ? null : max($termDistances),
+                'containsWords' => $containsWords,
+            ];
         }
 
-        usort($scored, fn ($a, $b) => [$b[1], $a[2]] <=> [$a[1], $b[2]]);
+        usort($scored, fn ($a, $b) => [$b['terms'], $a['rankDistance']] <=> [$a['terms'], $b['rankDistance']]);
 
-        return array_column($scored, 0);
+        return $scored;
     }
 
     /**

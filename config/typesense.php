@@ -115,6 +115,13 @@ return [
         'max_datasets'       => 50,
         'per_dataset'        => 5,
 
+        // Display tiers for each result's similarity.
+        // "exact" when a word match has no distance.
+        'similarity_tiers'   => [
+            'strong' => (float) env('TYPESENSE_SUMMARY_EMBEDDING_TIER_STRONG', 0.13),
+            'good'   => (float) env('TYPESENSE_SUMMARY_EMBEDDING_TIER_GOOD', 0.16),
+        ],
+
         // Typesense embeds as it imports, so a large dataset in one request
         // can outlast a proxy's timeout. Documents go in batches instead,
         // each allowed this many seconds.

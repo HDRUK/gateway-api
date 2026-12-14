@@ -47,7 +47,8 @@ class LogSearchAnalytics implements ShouldQueue, Silenced
             'EntityType' => $this->data->entityType,
             'SearchTerm' => $this->data->searchTerm ?? '',
             'FilterUsed' => $this->buildFilterUsed(),
-            'PageResults' => json_encode(['entity_ids' => $this->data->entityIds]),
+            'PageResults' => json_encode(['entity_ids' => $this->data->entityIds]
+                + ($this->data->similarities !== [] ? ['similarity' => $this->data->similarities] : [])),
             'EntitiesReturned' => $this->data->entitiesReturned,
         ];
     }

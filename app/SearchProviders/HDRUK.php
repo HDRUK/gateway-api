@@ -163,7 +163,8 @@ class HDRUK implements SearchProvider
     {
         $modelClass = self::TYPESENSE_MODEL_MAP[$type];
         $model      = new $modelClass();
-        $semanticIds = $this->semanticDatasetIds($query, $type);
+        $semantic    = $this->semanticMatches($query, $type);
+        $semanticIds = $semantic === null ? null : array_keys($semantic);
         $filterBy = implode(' && ', $this->filterClauses($type, $params, $semanticIds));
         $searchParams = array_merge(
             $this->baseSearchParameters($model),
@@ -308,7 +309,7 @@ class HDRUK implements SearchProvider
      * Every filter_by clause for a search, keyed by field: the filter panel's
      * filters, the advanced rule tree, the semantic matches and the partner scope.
      *
-     * @param  int[]|null  $semanticIds  from semanticDatasetIds(); null when
+     * @param  int[]|null  $semanticIds  the keys of semanticMatches(); null when
      *                                   the search is by keyword
      */
     private function filterClauses(string $type, array $params, ?array $semanticIds = null): array
@@ -375,14 +376,17 @@ class HDRUK implements SearchProvider
     }
 
     /**
-     * Dataset ids matching the search text in the metadata summary index,
-     * best match first, or null to search by keyword as before: for other
-     * types, an empty query, the flag off, the index disabled, or the summary
-     * search failing.
+     * Datasets matching the search text in the metadata summary index, best
+     * match first, keyed by id, each with its similarity (tier, distance,
+     * containsWords; see MetadataSummarySearch::matchingSimilarities()). Null
+     * to search by keyword as before: for other types, an empty query, the
+     * flag off, the index disabled, or the summary search failing.
      *
-     * @return int[]|null
+     * The ids are both the filter and the sort, so it is asked once per search.
+     *
+     * @return array<int, array{tier: string, distance: float|null, containsWords: bool}>|null
      */
-    private function semanticDatasetIds(string $query, string $type): ?array
+    private function semanticMatches(string $query, string $type): ?array
     {
         $text = trim($query);
         if ($type !== 'datasets' || $text === ''
@@ -392,7 +396,7 @@ class HDRUK implements SearchProvider
         }
 
         try {
-            return app(MetadataSummarySearch::class)->matchingDatasetIds([$text]);
+            return app(MetadataSummarySearch::class)->matchingSimilarities([$text]);
         } catch (\Throwable $e) {
             \Log::warning('Semantic dataset search failed; using keyword search', [
                 'error' => $e->getMessage(),
@@ -406,7 +410,7 @@ class HDRUK implements SearchProvider
      * A sort_by that keeps the semantic ranking: the first id scores highest.
      * Typesense sorts before paging, so page 1 holds the best matches.
      *
-     * @param  int[]  $ids  best first, as matchingDatasetIds() returns them
+     * @param  int[]  $ids  best first, as semanticMatches() orders them
      */
     private function semanticSort(array $ids): string
     {
@@ -489,7 +493,8 @@ class HDRUK implements SearchProvider
         $modelClass  = self::TYPESENSE_MODEL_MAP[$type];
         $model       = new $modelClass();
         $collection  = $model->searchableAs();
-        $semanticIds = $this->semanticDatasetIds($query, $type);
+        $semantic    = $this->semanticMatches($query, $type);
+        $semanticIds = $semantic === null ? null : array_keys($semantic);
         // With semantic search the summary index has already matched the text,
         // so every query here only filters, counts and orders those datasets.
         // A real q would drop the ones matched by meaning alone.
@@ -620,7 +625,7 @@ class HDRUK implements SearchProvider
         if (!empty($semanticIds)) {
             $hits = $this->withKeywordHighlights($hits, $query, $model);
         }
-        $elasticHits = $this->mapHitsToElastic($hits, $type);
+        $elasticHits = $this->withSimilarity($this->mapHitsToElastic($hits, $type), $semantic);
         $hydrated    = $this->hydrate($elasticHits, $type, $params['view_type'] ?? 'full');
         $sorted      = $this->sort($hydrated, $type, $params['sort'] ?? 'score:desc');
         $entityIds   = array_column($elasticHits, '_id');
@@ -648,6 +653,7 @@ class HDRUK implements SearchProvider
             dataSource: $params['dataSource'] ?? 'HDRUK',
             entityIds: $entityIds,
             entitiesReturned: $total,
+            similarities: $this->loggedSimilarities($elasticHits),
         ));
 
         return [
@@ -657,6 +663,51 @@ class HDRUK implements SearchProvider
             'aggregations' => array_merge($this->mapFacetsToAggregations($facetCounts), $dateRangeAggs, $popSizeAgg),
             'ids'          => $entityIds,
         ];
+    }
+
+    /**
+     * Each semantic hit with how well it matched, as `similarity` (tier,
+     * distance, containsWords), for the front end to show. Keyword hits
+     * ($similarities null) are returned unchanged: keyword search has no
+     * comparable score, so the field is left out rather than faked.
+     *
+     * @param  array<int, array{tier: string, distance: float|null, containsWords: bool}>|null  $similarities
+     */
+    private function withSimilarity(array $hits, ?array $similarities): array
+    {
+        if ($similarities === null) {
+            return $hits;
+        }
+
+        foreach ($hits as &$hit) {
+            $similarity = $similarities[(int) ($hit['_id'] ?? 0)] ?? null;
+            if ($similarity !== null) {
+                $hit['similarity'] = $similarity;
+            }
+        }
+        unset($hit);
+
+        return $hits;
+    }
+
+    /**
+     * The page's similarities for the analytics log, in page order, for
+     * tuning the cut-off and tiers later. Empty for keyword searches.
+     */
+    private function loggedSimilarities(array $hits): array
+    {
+        $logged = [];
+        foreach ($hits as $hit) {
+            if (isset($hit['similarity'])) {
+                $logged[] = [
+                    'id' => (int) $hit['_id'],
+                    'tier' => $hit['similarity']['tier'],
+                    'distance' => $hit['similarity']['distance'],
+                ];
+            }
+        }
+
+        return $logged;
     }
 
     /**
