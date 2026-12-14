@@ -140,15 +140,17 @@ class DatasetController extends Controller
     public function update(UpdateDataset $request, int $id): JsonResponse
     {
         $jwtUser = $request->jwtUser();
-        $input = $this->isSuperAdmin($jwtUser)
-            ? $request->all()
-            : $request->except('is_cohort_discovery');
         [$userId, $origin] = $this->savedBy($request);
         $dataset = Dataset::find($id);
 
         if (!$dataset) {
             return response()->json(['message' => 'Dataset not found'], 404);
         }
+
+        $input = [
+            'is_cohort_discovery' => $dataset->is_cohort_discovery,
+            ...($this->isSuperAdmin($jwtUser) ? $request->all() : $request->except('is_cohort_discovery')),
+        ];
 
         $this->checkAccess($input, $dataset->team_id, null, 'team', $request->header());
 
@@ -166,6 +168,7 @@ class DatasetController extends Controller
         try {
             $versionNumber = $this->datasetService->update(
                 dataset: $dataset,
+                team: $dataset->team,
                 input: $input,
                 userId: $userId,
                 origin: $origin,

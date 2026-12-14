@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Jobs;
 
+use Config;
 use App\Jobs\ExtractPublicationsFromMetadata;
 use App\Services\Gwdm\SavedBy;
 use App\Enums\DatasetOrigin;
@@ -38,6 +39,7 @@ class ExtractMetadataDeltaRowTest extends TestCase
     public function setUp(): void
     {
         $this->commonSetUp();
+        Config::set('metadata.version_history', true);
         $this->disableObservers();
     }
 
@@ -72,6 +74,7 @@ class ExtractMetadataDeltaRowTest extends TestCase
         // full envelope) — this is the shape that used to break both jobs.
         $this->service()->update(
             Dataset::find($datasetId),
+            Dataset::find($datasetId)->team,
             ['metadata' => $metadata, 'status' => Dataset::STATUS_ACTIVE],
             $user->id,
             DatasetOrigin::MANUAL,

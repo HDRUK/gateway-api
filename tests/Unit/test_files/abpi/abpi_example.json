@@ -65,12 +65,8 @@
   ],
   "missingValues": [
     {
-      "field": "diseaseAreaSamplesAndData.supplementaryData",
-      "reason": "not provided"
-    },
-    {
       "field": "diseaseAreaSamplesAndData.other",
-      "reason": "not applicable"
+      "reason": "not provided"
     },
     {
       "field": "consentAndAccess.dataLinkageTypes",

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use Config;
 use App\Models\Dataset;
 use App\Services\Gwdm\SavedBy;
 use App\Enums\DatasetOrigin;
@@ -34,6 +35,7 @@ class DatasetVersionSearchableTest extends TestCase
     protected function setUp(): void
     {
         $this->commonSetUp();
+        Config::set('metadata.version_history', true);
         $this->disableObservers();
     }
 
@@ -69,6 +71,7 @@ class DatasetVersionSearchableTest extends TestCase
         // v2 with identical schema -> delta row (patch set, metadata column = []).
         $this->service()->update(
             Dataset::find($datasetId),
+            Dataset::find($datasetId)->team,
             ['metadata' => $metadata, 'status' => Dataset::STATUS_ACTIVE],
             $user->id,
             DatasetOrigin::MANUAL,

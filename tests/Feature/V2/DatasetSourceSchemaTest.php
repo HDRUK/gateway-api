@@ -149,6 +149,8 @@ class DatasetSourceSchemaTest extends TestCase
 
     public function test_v3_update_records_the_declared_schema_on_the_new_delta_row(): void
     {
+        Config::set('metadata.version_history', true);
+
         [$teamId, $userId] = $this->createTeamAndUser();
         $datasetId = $this->createViaDatasets($teamId, $userId, $this->declared('HDRUK', '4.0.0'));
 

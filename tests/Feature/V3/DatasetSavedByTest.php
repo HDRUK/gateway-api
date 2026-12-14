@@ -129,6 +129,8 @@ class DatasetSavedByTest extends TestCase
 
     public function test_each_version_keeps_who_saved_it(): void
     {
+        Config::set('metadata.version_history', true);
+
         $team = Team::factory()->create();
         $dataset = $this->createdDataset($team);
         $integrationOwner = User::where('id', '!=', $this->signedInUserId())->firstOrFail();
@@ -154,7 +156,7 @@ class DatasetSavedByTest extends TestCase
         $this->assertVersionSavedBy($draft->id, 1, $integrationOwner->id, DatasetOrigin::API);
     }
 
-    public function test_a_version_overwritten_by_a_v2_dataset_update_no_longer_names_its_v3_saver(): void
+    public function test_a_v2_dataset_update_records_who_saved_it(): void
     {
         $team = Team::factory()->create();
         $dataset = $this->createdDataset($team);
@@ -162,10 +164,10 @@ class DatasetSavedByTest extends TestCase
         $this->json('PUT', '/api/v2/datasets/' . $dataset->id, $this->v2UpdateBody($team->id), $this->header)
             ->assertStatus(Config::get('statuscodes.STATUS_OK.code'));
 
-        $this->assertVersionSaverUnknown($dataset->id, 1);
+        $this->assertVersionSavedBy($dataset->id, 1, $this->signedInUserId(), DatasetOrigin::MANUAL);
     }
 
-    public function test_a_version_overwritten_by_a_v2_team_update_no_longer_names_its_v3_saver(): void
+    public function test_a_v2_team_update_records_who_saved_it(): void
     {
         $team = Team::factory()->create();
         $dataset = $this->createdDataset($team);
@@ -173,7 +175,7 @@ class DatasetSavedByTest extends TestCase
         $this->json('PUT', '/api/v2/teams/' . $team->id . '/datasets/' . $dataset->id, $this->v2UpdateBody($team->id), $this->header)
             ->assertStatus(Config::get('statuscodes.STATUS_OK.code'));
 
-        $this->assertVersionSaverUnknown($dataset->id, 1);
+        $this->assertVersionSavedBy($dataset->id, 1, $this->signedInUserId(), DatasetOrigin::MANUAL);
     }
 
     public function test_the_v1_and_v2_dataset_responses_do_not_show_who_saved_a_version(): void
@@ -191,6 +193,8 @@ class DatasetSavedByTest extends TestCase
 
     public function test_anyone_can_see_where_each_version_came_from_but_not_who_saved_it(): void
     {
+        Config::set('metadata.version_history', true);
+
         $dataset = $this->datasetWithAManualAndAnApiVersion();
 
         $response = $this->versionHistory($dataset->id, []);
@@ -205,6 +209,8 @@ class DatasetSavedByTest extends TestCase
 
     public function test_a_team_member_sees_who_saved_each_version(): void
     {
+        Config::set('metadata.version_history', true);
+
         $dataset = $this->datasetWithAManualAndAnApiVersion();
         $integrationOwner = User::findOrFail($dataset->fresh()->user_id);
         $signedInUser = User::findOrFail($this->signedInUserId());
@@ -224,6 +230,8 @@ class DatasetSavedByTest extends TestCase
 
     public function test_a_signed_in_user_outside_the_team_does_not_see_who_saved_a_version(): void
     {
+        Config::set('metadata.version_history', true);
+
         $dataset = $this->datasetWithAManualAndAnApiVersion();
 
         $response = $this->versionHistory($dataset->id, $this->header);
@@ -237,8 +245,7 @@ class DatasetSavedByTest extends TestCase
     {
         $team = Team::factory()->create();
         $dataset = $this->createdDataset($team);
-        $this->json('PUT', '/api/v2/datasets/' . $dataset->id, $this->v2UpdateBody($team->id), $this->header)
-            ->assertStatus(Config::get('statuscodes.STATUS_OK.code'));
+        DatasetVersion::where('dataset_id', $dataset->id)->update(['user_id' => null, 'origin' => null]);
         TeamHasUser::create(['team_id' => $team->id, 'user_id' => $this->signedInUserId()]);
 
         $response = $this->versionHistory($dataset->id, $this->header);
@@ -274,13 +281,6 @@ class DatasetSavedByTest extends TestCase
         $this->assertSame($origin, $row->origin);
     }
 
-    private function assertVersionSaverUnknown(int $datasetId, int $version): void
-    {
-        $row = DatasetVersion::where('dataset_id', $datasetId)->where('version', $version)->firstOrFail();
-
-        $this->assertNull($row->user_id);
-        $this->assertNull($row->origin);
-    }
 
     private function v2UpdateBody(int $teamId): array
     {

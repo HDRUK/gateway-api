@@ -84,13 +84,11 @@ class Gwdm2xHandler extends GwdmMetadataHandler
     {
         $required = $this->buildRequiredBlock($dataset, $versionNumber);
 
-        // Preserve any version string the caller (or TRASER) already set,
-        // falling back to the computed one from the DB version number.
-        // DB-derived values win for all other required keys.
-        $required['version'] = $gwdm['required']['version'] ?? $required['version'];
+        if (array_key_exists('version', $gwdm['required'] ?? [])) {
+            $required['version'] = $gwdm['required']['version'];
+        }
 
-        $gwdm['required'] = array_merge($gwdm['required'] ?? [], $required);
-        $gwdm['summary']['publisher'] = $this->buildPublisher($team, $gwdm['summary']['publisher'] ?? []);
+        $gwdm['required'] = $required;
 
         return $gwdm;
     }

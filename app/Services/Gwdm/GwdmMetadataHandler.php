@@ -45,10 +45,9 @@ abstract class GwdmMetadataHandler
     /**
      * Apply all version-specific mutations to the post-TRASER GWDM array.
      *
-     * Concrete implementations must:
-     *   1. Call buildRequiredBlock() and write the result into $gwdm['required'],
-     *      merging over any existing required fields so DB-derived values win.
-     *   2. Call buildPublisher() and write the result into $gwdm['summary']['publisher'].
+     * Concrete implementations replace $gwdm['required'] with buildRequiredBlock(),
+     * keeping a 'version' the metadata already carries, and set the publisher
+     * the way their GWDM version expects.
      *
      * @param  array  $gwdm  Post-TRASER GWDM metadata object
      * @param  Dataset  $dataset  The parent dataset row (for gatewayId, pid, dates)

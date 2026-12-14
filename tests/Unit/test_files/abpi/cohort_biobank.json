@@ -80,12 +80,8 @@
   },
   "missingValues": [
     {
-      "field": "abpi.diseaseAreaSamplesAndData.supplementaryData",
-      "reason": "not provided"
-    },
-    {
       "field": "abpi.diseaseAreaSamplesAndData.other",
-      "reason": "not applicable"
+      "reason": "not provided"
     },
     {
       "field": "abpi.consentAndAccess.dataLinkageTypes",

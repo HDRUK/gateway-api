@@ -125,6 +125,22 @@ class AbpiImportTest extends TestCase
         $this->assertCount(1, $this->abpiDatasets());
     }
 
+    public function test_a_deleted_dataset_is_imported_again_so_a_new_survey_can_replace_the_old(): void
+    {
+        $path = $this->spreadsheet([$this->row('Example Biobank A')]);
+        $this->import($path);
+        $old = $this->abpiDatasets()->first();
+        $old->delete();
+
+        $exit = $this->import($path);
+
+        $this->assertSame(0, $exit);
+        $datasets = $this->abpiDatasets();
+        $this->assertCount(1, $datasets);
+        $this->assertNotSame($old->id, $datasets->first()->id);
+        $this->assertSame($old->pid, $datasets->first()->pid);
+    }
+
     public function test_links_rows_to_existing_gateway_datasets(): void
     {
         $existing = Dataset::where('partner_context', 'HDRUK')->firstOrFail();

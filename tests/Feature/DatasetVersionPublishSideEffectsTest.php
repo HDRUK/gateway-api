@@ -64,6 +64,7 @@ class DatasetVersionPublishSideEffectsTest extends TestCase
 
         app(DatasetService::class)->update(
             Dataset::findOrFail($created['dataset_id']),
+            Dataset::findOrFail($created['dataset_id'])->team,
             ['metadata' => $this->getMetadataV2p0(), 'status' => Dataset::STATUS_ACTIVE],
             $user->id,
             DatasetOrigin::MANUAL,
