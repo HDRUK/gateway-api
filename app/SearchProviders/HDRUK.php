@@ -447,47 +447,6 @@ class HDRUK implements SearchProvider
         return $query === '' ? '_rand():asc' : null;
     }
 
-    /**
-     * Keyword highlights for the semantic hits on this page. Semantic
-     * query ran with q='*', which has no words to highlight, so query with
-     * the user's text for just these datasets, with dataset search's own
-     * settings (highlight fields, <em> tags, typos).
-     */
-    private function withKeywordHighlights(array $hits, string $query, object $model): array
-    {
-        $ids = array_map(fn (array $hit) => (int) ($hit['document']['dataset_id'] ?? 0), $hits);
-        if ($ids === []) {
-            return $hits;
-        }
-
-        try {
-            $result = app(TypesenseService::class)->rawSearch($model->searchableAs(), $query, array_merge(
-                $this->baseSearchParameters($model),
-                [
-                    'filter_by'      => 'dataset_id:=[' . implode(',', $ids) . ']',
-                    'per_page'       => count($ids),
-                    'include_fields' => 'dataset_id',
-                ],
-            ));
-        } catch (\Throwable $e) {
-            \Log::warning('Semantic dataset search highlights failed', ['error' => $e->getMessage()]);
-
-            return $hits;
-        }
-
-        $byId = [];
-        foreach ($result['hits'] ?? [] as $hit) {
-            $byId[(string) ($hit['document']['dataset_id'] ?? '')] = $hit['highlight'] ?? [];
-        }
-
-        foreach ($hits as &$hit) {
-            $hit['highlight'] = $byId[(string) ($hit['document']['dataset_id'] ?? '')] ?? [];
-        }
-        unset($hit);
-
-        return $hits;
-    }
-
     private function searchViaTypesense(string $query, string $type, array $params): array
     {
         $modelClass  = self::TYPESENSE_MODEL_MAP[$type];
@@ -621,11 +580,7 @@ class HDRUK implements SearchProvider
             $popSizeAgg = ['populationSize' => ['buckets' => $buckets]];
         }
 
-        $hits = $result['hits'] ?? [];
-        if (!empty($semanticIds)) {
-            $hits = $this->withKeywordHighlights($hits, $query, $model);
-        }
-        $elasticHits = $this->withSimilarity($this->mapHitsToElastic($hits, $type), $semantic);
+        $elasticHits = $this->withSimilarity($this->mapHitsToElastic($result['hits'] ?? [], $type), $semantic);
         $hydrated    = $this->hydrate($elasticHits, $type, $params['view_type'] ?? 'full');
         $sorted      = $this->sort($hydrated, $type, $params['sort'] ?? 'score:desc');
         $entityIds   = array_column($elasticHits, '_id');
