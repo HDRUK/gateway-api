@@ -2,9 +2,8 @@
 
 namespace App\Jobs;
 
+use App\Enums\DatasetOrigin;
 use App\Http\Traits\LoggingContext;
-use App\Http\Traits\MetadataOnboard;
-use App\Services\Gwdm\GwdmMetadataHandler;
 use App\Imports\ImportDurFile;
 use App\Imports\ImportStructuralMetadata;
 use App\Models\Collection;
@@ -19,6 +18,8 @@ use App\Models\DurHasDatasetVersion;
 use App\Models\QuestionBank;
 use App\Models\Team;
 use App\Models\Upload;
+use App\Services\DatasetService;
+use App\Services\Gwdm\SavedBy;
 use Auditor;
 use Config;
 use Exception;
@@ -42,13 +43,12 @@ class ScanFileUpload implements ShouldQueue
     use InteractsWithQueue;
     use Queueable;
     use SerializesModels;
-    use MetadataOnboard;
     use LoggingContext;
 
     private int $uploadId = 0;
     private string $fileSystem = '';
     private string $entityFlag = '';
-    private ?int $userId = null;
+    private int $userId;
     private ?int $teamId = null;
     private ?string $inputSchema = null;
     private ?string $inputVersion = null;
@@ -73,7 +73,7 @@ class ScanFileUpload implements ShouldQueue
         int $uploadId,
         string $fileSystem,
         string $entityFlag,
-        ?int $userId,
+        int $userId,
         ?int $teamId,
         ?string $inputSchema,
         ?string $inputVersion,
@@ -112,7 +112,7 @@ class ScanFileUpload implements ShouldQueue
      *
      * @return void
      */
-    public function handle(GwdmMetadataHandler $gwdmHandler): void
+    public function handle(DatasetService $datasetService): void
     {
 
         $upload = Upload::findOrFail($this->uploadId);
@@ -196,7 +196,7 @@ class ScanFileUpload implements ShouldQueue
                         $this->createDurFromFile($loc, $upload);
                         break;
                     case 'dataset-from-upload':
-                        $this->createDatasetFromFile($loc, $upload, $gwdmHandler);
+                        $this->createDatasetFromFile($loc, $upload, $datasetService);
                         break;
                     case 'structural-metadata-upload':
                         $this->attachStructuralMetadata($loc, $upload);
@@ -372,10 +372,10 @@ class ScanFileUpload implements ShouldQueue
         ]);
     }
 
-    private function createDatasetFromFile(string $loc, Upload $upload, GwdmMetadataHandler $gwdmHandler): void
+    private function createDatasetFromFile(string $loc, Upload $upload, DatasetService $datasetService): void
     {
         try {
-            $team = Team::findOrFail($this->teamId)->toArray();
+            $team = Team::findOrFail($this->teamId);
 
             $content = Storage::disk($this->fileSystem . '_scanned')->get($loc);
             $metadata = json_decode($content, true);
@@ -387,11 +387,11 @@ class ScanFileUpload implements ShouldQueue
 
             $dataCustodianIdentifier = $metadata['summary']['dataCustodian']['identifier'];
 
-            if ($dataCustodianIdentifier !== $team['pid']) {
-                throw new Exception("Mismatch: dataCustodian identifier ($dataCustodianIdentifier) does not match team PID ({$team['pid']}).");
+            if ($dataCustodianIdentifier !== $team->pid) {
+                throw new Exception("Mismatch: dataCustodian identifier ($dataCustodianIdentifier) does not match team PID ({$team->pid}).");
             }
             $input = [
-                'metadata' => ['metadata' => json_decode($content)],
+                'metadata' => ['metadata' => $metadata],
                 'status' => 'DRAFT',
                 'create_origin' => 'MANUAL',
                 'user_id' => $this->userId,
@@ -402,12 +402,14 @@ class ScanFileUpload implements ShouldQueue
             $defineInputSchema = $this->inputSchema ? $this->inputSchema : Config::get('form_hydration.schema.model');
             $defineInputVersion = $this->inputVersion ? $this->inputVersion : Config::get('form_hydration.schema.latest_version');
 
-            $metadataResult = $this->metadataOnboard(
-                $input,
-                $team,
-                $defineInputSchema,
-                $defineInputVersion,
-                $gwdmHandler,
+            $metadataResult = $datasetService->create(
+                input: $input,
+                team: $team,
+                savedBy: SavedBy::person($this->userId, DatasetOrigin::UPLOAD),
+                sourceSchema: $datasetService->declaredSourceSchema($defineInputSchema, $defineInputVersion, $input['metadata']),
+                inputSchema: $defineInputSchema,
+                inputVersion: $defineInputVersion,
+                targetGwdmVersion: Config::get('metadata.GWDM.version'),
             );
 
             if ($metadataResult['translated']) {
