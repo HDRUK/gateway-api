@@ -1,7 +1,11 @@
+# Local Tilt stack only (see docs/SETUP/LOCAL_KUBERNETES.md). Deployed
+# environments don't use this file.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: gateway-api
+  labels:
+    app: gateway-api
 spec:
   selector:
     matchLabels:
@@ -12,10 +16,36 @@ spec:
       labels:
         app: gateway-api
     spec:
+      # Lets Horizon finish in-flight jobs on `tilt down` or a rebuild.
+      terminationGracePeriodSeconds: 30
       containers:
         - name: gateway-api
           image: hdruk/gateway-api:latest
           ports:
             - containerPort: 8000
-              name: gateway-api
+              name: http
+          env:
+            # Tells docker/start.sh it's running under Tilt: no Octane
+            # --watch, Horizon restarts itself, route/event caches cleared.
+            - name: TILT_DEV
+              value: "true"
+            # Used when .env leaves OCTANE_WORKERS empty.
+            - name: TILT_OCTANE_WORKERS
+              value: "4"
+          # Marks the API ready in Tilt once Octane is listening, i.e. after
+          # migrations and deployment steps have run.
+          readinessProbe:
+            tcpSocket:
+              port: 8000
+            periodSeconds: 5
+            failureThreshold: 3
+          # Caps memory so a runaway process is restarted instead of growing
+          # the Docker VM. Raise the limit if the in-container test buttons
+          # hit it.
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              memory: 3Gi
       dnsPolicy: ClusterFirst

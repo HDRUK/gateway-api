@@ -75,33 +75,7 @@ MAIL_FROM_NAME="${APP_NAME}"
 
 ### tiltconf.json
 
-If you've opted to use Tilt/Helm, then you'll need to create a `tiltconf.json` file within the root of your cloned project. The file should contain the following:
-
-```
-{
-    "name": "gateway-api",
-
-    "gatewayWeb2Root": "/path/to/gateway-web/repo",
-
-    "traserServiceRoot": "/path/to/traser/repo",
-    "tedServiceRoot": "/path/to/ted/repo",
-    "fmaServiceRoot": "/path/to/gmi/repo",
-    "searchServiceRoot": "/path/to/search-service/repo",
-    "qbServiceRoot": "/path/to/qb-service/repo",
-    "darasServiceRoot": "/path/to/daras/repo",
-    "clamavServiceRoot": "/path/to/clamav/repo",
-
-    "traserEnabled": true||false,
-    "tedEnabled": true||false,
-    "fmaEnabled": true||false,
-    "searchEnabled": true||false,
-    "qbEnabled": true||false,
-    "darasEnabled": true||false,
-    "clamavEnabled": true||false
-}
-```
-
-The configuration above, can be tweaked to your needs. You can choose to run the components you need and ignore the rest. Provided the `ServiceRoot`'s are representative of your cloned directories, everything should work!
+Optional. Copy `tiltconf.json.example` to `tiltconf.json` to switch sibling services (traser, search-service, mysql, ...) on or off. Without the file, Tilt starts the API and gateway-web-2 from `../gateway-web-2`. Every key is described in [docs/SETUP/LOCAL_KUBERNETES.md](docs/SETUP/LOCAL_KUBERNETES.md).
 
 ### Running the API.
 
@@ -113,7 +87,7 @@ The configuration above, can be tweaked to your needs. You can choose to run the
 tilt up
 ```
 
-You'll see that Tilt starts invoking Docker to build an image, and ultimately instructs Helm to deploy the pod/service to your local cluster. If you've configured `web` and any of the other services, then these are built and deployed at the same time!
+Tilt builds the image and deploys the API, gateway-web-2 and any services switched on in `tiltconf.json` to your local cluster. How hot reload works, the buttons in the Tilt UI and troubleshooting are in [docs/SETUP/LOCAL_KUBERNETES.md](docs/SETUP/LOCAL_KUBERNETES.md).
 
 #### Manual
 
