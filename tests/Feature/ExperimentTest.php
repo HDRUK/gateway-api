@@ -170,6 +170,26 @@ class ExperimentTest extends TestCase
         )->assertStatus(400);
     }
 
+    public function test_create_accepts_an_event_trigger_with_an_empty_target(): void
+    {
+        $this->json(
+            'POST',
+            self::TEST_URL,
+            $this->payload(['trigger' => ['on' => 'event', 'event' => 'section.enter', 'target' => '', 'frequency' => 'once']]),
+            $this->header
+        )->assertStatus(201);
+    }
+
+    public function test_create_accepts_a_null_event_on_other_triggers(): void
+    {
+        $this->json(
+            'POST',
+            self::TEST_URL,
+            $this->payload(['trigger' => ['on' => 'load', 'event' => null, 'frequency' => 'once']]),
+            $this->header
+        )->assertStatus(201);
+    }
+
     public function test_active_only_returns_running_experiments_for_the_audience(): void
     {
         $public = Experiment::create($this->payload());
