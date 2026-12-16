@@ -486,6 +486,19 @@ class HDRUKTest extends TestCase
     }
 
     /**
+     * Without highlight_full_fields Typesense cuts any field over 30 tokens to
+     * 4 tokens either side of the match, so a result card showed only a few
+     * words of its abstract ("Sheffield <em>Brain</em> Tissue Bank is a").
+     */
+    public function test_search_requests_full_field_highlighting_on_abstract_and_description(): void
+    {
+        $this->mockTypesenseServiceExpectingSearches(fn ($searches) =>
+            ($searches[0]['highlight_full_fields'] ?? null) === 'abstract,description');
+
+        (new HDRUK())->search('brain', 'datasets', []);
+    }
+
+    /**
      * mapHitsToElastic()/mapHighlightToElastic() are private — the response
      * they build only reaches a public seam after going through a Hydrator,
      * which requires real DB-backed models for every hit (it drops any hit
@@ -516,6 +529,27 @@ class HDRUKTest extends TestCase
 
         $this->assertSame(
             ['abstract' => ['a study of <em>tumour</em> growth'], 'description' => ['no match here']],
+            $mapped[0]['highlight'] ?? null,
+        );
+    }
+
+    public function test_maps_the_full_highlighted_field_rather_than_the_snippet_when_typesense_sends_both(): void
+    {
+        $mapped = $this->invokeMapHitsToElastic([
+            [
+                'text_match' => 1,
+                'document' => ['id' => '1', 'dataset_id' => '99'],
+                'highlight' => [
+                    'abstract' => [
+                        'snippet' => 'Sheffield <em>Brain</em> Tissue Bank is a',
+                        'value' => 'Sheffield <em>Brain</em> Tissue Bank is a cohort or biobank led by the University of Sheffield.',
+                    ],
+                ],
+            ],
+        ]);
+
+        $this->assertSame(
+            ['abstract' => ['Sheffield <em>Brain</em> Tissue Bank is a cohort or biobank led by the University of Sheffield.']],
             $mapped[0]['highlight'] ?? null,
         );
     }
