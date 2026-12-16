@@ -533,16 +533,19 @@ class HDRUK implements SearchProvider
      * highlight (not queried, or no match) are omitted rather than sent as
      * empty arrays - the FE fallback chain already treats a missing field
      * the same as an empty one, at least it looks that way.
+     *
+     * `value` (the whole field, highlighted; sent for highlight_full_fields)
+     * is preferred over `snippet`, which is only a few tokens around the match.
      */
     private function mapHighlightToElastic(array $typesenseHighlight): array
     {
         $highlight = [];
 
         foreach ($typesenseHighlight as $field => $fieldHighlight) {
-            $snippet = $fieldHighlight['snippet'] ?? null;
+            $text = $fieldHighlight['value'] ?? $fieldHighlight['snippet'] ?? null;
 
-            if ($snippet !== null) {
-                $highlight[$field] = [$snippet];
+            if ($text !== null) {
+                $highlight[$field] = [$text];
             }
         }
 
