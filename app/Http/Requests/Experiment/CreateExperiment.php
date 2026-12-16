@@ -49,6 +49,8 @@ class CreateExperiment extends BaseFormRequest
             'trigger' => 'required|array',
             'trigger.on' => 'required|string|in:' . implode(',', Experiment::TRIGGERS),
             'trigger.delaySeconds' => 'required_if:trigger.on,' . Experiment::TRIGGER_DELAY . '|integer|min:0',
+            'trigger.event' => 'required_if:trigger.on,' . Experiment::TRIGGER_EVENT . '|nullable|string|max:100',
+            'trigger.target' => 'nullable|string|max:255',
             'trigger.frequency' => 'required|string|in:' . implode(',', Experiment::FREQUENCIES),
             'starts_at' => 'nullable|date_format:Y-m-d',
             'ends_at' => 'nullable|date_format:Y-m-d|after_or_equal:starts_at',
