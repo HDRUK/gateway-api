@@ -487,6 +487,95 @@ class CohortRequestTest extends TestCase
         );
     }
 
+    public function test_nhse_sde_approval_email_shows_cohort_discovery_expiry_date(): void
+    {
+        Mail::fake();
+        $this->travelTo(Carbon::parse('2026-12-16 10:00:00'));
+        Config::set('cohort.cohort_access_expiry_time_in_days', 180);
+
+        $cohortExpiry = Carbon::parse('2027-03-01 09:30:00');
+        $cohortRequest = CohortRequest::create([
+            'user_id' => User::factory()->create()->id,
+            'request_status' => CohortRequestStatus::APPROVED,
+            'request_expire_at' => $cohortExpiry,
+            'nhse_sde_request_status' => 'APPROVAL REQUESTED',
+        ]);
+
+        $this->json(
+            'PUT',
+            self::TEST_URL.'/'.$cohortRequest->id,
+            [
+                'request_status' => 'APPROVED',
+                'nhse_sde_request_status' => 'APPROVED',
+                'details' => 'NHS SDE approved for an existing Cohort Discovery user.',
+            ],
+            $this->header,
+        )->assertStatus(Config::get('statuscodes.STATUS_OK.code'));
+
+        $body = $this->renderedNhsApprovedEmailBody();
+
+        $this->assertStringContainsString('Date of expiry: '.$cohortExpiry->toDateTimeString(), $body);
+        $this->assertDoesNotMatchRegularExpression('/\[\[[A-Z_]+\]\]/', $body, 'The email still contains an unfilled placeholder.');
+    }
+
+    public function test_nhse_sde_approval_email_shows_enforced_cohort_discovery_expiry_when_none_is_stored(): void
+    {
+        Mail::fake();
+        $this->travelTo(Carbon::parse('2026-12-16 10:00:00'));
+        Config::set('cohort.cohort_access_expiry_time_in_days', 180);
+
+        // Older approvals have no stored expiry, access checks then fall back
+        // to the last update plus the standard expiry period.
+        $cohortRequest = CohortRequest::create([
+            'user_id' => User::factory()->create()->id,
+            'request_status' => CohortRequestStatus::APPROVED,
+            'request_expire_at' => null,
+            'nhse_sde_request_status' => 'APPROVAL REQUESTED',
+        ]);
+
+        $this->json(
+            'PUT',
+            self::TEST_URL.'/'.$cohortRequest->id,
+            [
+                'request_status' => 'APPROVED',
+                'nhse_sde_request_status' => 'APPROVED',
+                'details' => 'NHS SDE approved for a Cohort Discovery user with no stored expiry.',
+            ],
+            $this->header,
+        )->assertStatus(Config::get('statuscodes.STATUS_OK.code'));
+
+        $enforcedExpiry = CohortRequest::find($cohortRequest->id)->calculateTrueExpiry();
+        $this->assertNotNull($enforcedExpiry);
+
+        $body = $this->renderedNhsApprovedEmailBody();
+
+        $this->assertStringContainsString('Date of expiry: '.$enforcedExpiry->toDateTimeString(), $body);
+    }
+
+    private function renderedNhsApprovedEmailBody(): string
+    {
+        $fakeMjmlRenderUrl = 'https://fake-mjml-render-service.test/render';
+
+        Config::set('services.mjml.render_url', $fakeMjmlRenderUrl);
+        Http::fake([
+            $fakeMjmlRenderUrl => fn ($request) => Http::response(['html' => $request['mjml']]),
+        ]);
+
+        $bodies = [];
+        Mail::assertSent(Email::class, function (Email $mail) use (&$bodies) {
+            if ($mail->subject !== 'Your NHS Research SDE access request has been granted') {
+                return false;
+            }
+            $bodies[] = $mail->mjmlToHtml();
+
+            return true;
+        });
+
+        $this->assertCount(1, $bodies);
+
+        return $bodies[0];
+    }
+
     public function test_update_cohort_request_renewing_to_approved_extends_expiry(): void
     {
         Mail::fake();
