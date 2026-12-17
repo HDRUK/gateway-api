@@ -3,9 +3,10 @@
 namespace App\Traits;
 
 use App\Services\Gwdm\SourceSchema;
+use App\Enums\DatasetOrigin;
 use App\Enums\FederationJobRunStatus;
 use App\Events\FederationProcessed;
-use App\Http\Traits\MetadataVersioning;
+use App\Exceptions\MetadataNotTranslatedException;
 use App\Models\Dataset;
 use App\Models\DatasetVersion;
 use App\Models\Federation;
@@ -13,8 +14,8 @@ use App\Models\FederationJobRun;
 use App\Models\Team;
 use App\Services\GatewayMetadataIngestionService;
 use App\Services\GoogleSecretManagerService;
-use App\Services\Gwdm\GwdmMetadataHandler;
-use Carbon\Carbon;
+use App\Services\DatasetService;
+use App\Services\Gwdm\SavedBy;
 use Config;
 use Http;
 use Illuminate\Support\Collection;
@@ -25,8 +26,6 @@ use MetadataManagementController as MMC;
 
 trait GatewayMetadataIngestionTrait
 {
-    use MetadataVersioning;
-
     public function pullCatalogueList(Federation|array $federation, GoogleSecretManagerService $gsms): Collection|array
     {
         if (!is_array($federation)) {
@@ -129,7 +128,7 @@ trait GatewayMetadataIngestionTrait
         GatewayMetadataIngestionService $gmi,
         string $jobUuid,
         int $attempts,
-        GwdmMetadataHandler $handler,
+        DatasetService $datasetService,
     ): bool {
         try {
             $response = Http::withHeaders($this->determineAuthType($federation, $gms))
@@ -175,18 +174,29 @@ trait GatewayMetadataIngestionTrait
             }
             // pre-check: end
 
-            $input = [
-                'status' => 'ACTIVE',
-                'create_origin' => 'GMI',
-                'user_id' => Config::get('metadata.system_user_id'),
-                'team_id' => $gmi->getTeam(),
-                'metadata' => [
-                    'metadata' => $response->object(),
+            $systemUserId = (int) Config::get('metadata.system_user_id');
+            $created = $datasetService->create(
+                input: [
+                    'status' => Dataset::STATUS_ACTIVE,
+                    'create_origin' => Dataset::ORIGIN_GMI,
+                    'user_id' => $systemUserId,
+                    'team_id' => $team->id,
+                    'metadata' => [
+                        'metadata' => $response->json(),
+                    ],
+                    'pid' => $pid,
                 ],
-                'pid' => $pid,
-            ];
+                team: $team,
+                savedBy: SavedBy::person($systemUserId, DatasetOrigin::GMI),
+                sourceSchema: SourceSchema::fromCatalogueEntry($data),
+                inputSchema: null,
+                inputVersion: null,
+                targetGwdmVersion: Config::get('metadata.GWDM.version'),
+            );
 
-            $result = $gmi->storeMetadata($input, $handler);
+            if (! $created['translated']) {
+                throw new \Exception('metadata cannot be validated');
+            }
 
             FederationJobRun::recordDatasetOutcome($gmi->getTeam(), $federation->id, $pid, $jobUuid, 'CREATED', FederationJobRunStatus::SUCCEEDED, $attempts);
 
@@ -215,6 +225,7 @@ trait GatewayMetadataIngestionTrait
         GatewayMetadataIngestionService $gmi,
         string $jobUuid,
         int $attempts,
+        DatasetService $datasetService,
     ): bool {
         try {
             $response = Http::withHeaders($this->determineAuthType($federation, $gms))
@@ -264,17 +275,6 @@ trait GatewayMetadataIngestionTrait
                 return false;
             }
 
-            $payload = [
-                'extra' => [
-                    'id' => $ds->id,
-                    'pid' => $ds->pid,
-                    'datasetType' => 'Health and disease',
-                    'publisherId' => $team->pid,
-                    'publisherName' => $team->name,
-                ],
-                'metadata' => $response->object(),
-            ];
-
             $this->log('info', "version compare of REMOTE v{$data['version']} and LOCAL v{$localVersion}");
 
             if (!version_compare($data['version'], $localVersion, '<>')) {
@@ -283,36 +283,35 @@ trait GatewayMetadataIngestionTrait
             }
 
             $this->log('info', "dataset {$pid} found version difference in REMOTE metadata of v{$data['version']} vs local {$localVersion} - UPDATING LOCAL");
-            $traserResponse = MMC::translateDataModelType(
-                json_encode($payload),
-                Config::get('metadata.GWDM.name'),
-                Config::get('metadata.GWDM.version')
-            );
-
             $wasUpdated = false;
 
-            if ($traserResponse['wasTranslated']) {
-                $ds->update([
-                    'updated' => Carbon::now(),
-                ]);
-
-                $versionNumber = $ds->lastMetadataVersionNumber()->version;
-                $dsId = $this->updateMetadataVersion(
-                    $ds,
-                    $traserResponse['metadata'],
-                    $data,
-                    SourceSchema::gmi(),
+            try {
+                $datasetService->update(
+                    dataset: $ds,
+                    team: $team,
+                    input: [
+                        'metadata' => ['metadata' => $response->json()],
+                        'status' => $ds->status,
+                        'is_cohort_discovery' => $ds->is_cohort_discovery,
+                    ],
+                    userId: (int) Config::get('metadata.system_user_id'),
+                    origin: DatasetOrigin::GMI,
+                    sourceSchema: SourceSchema::fromCatalogueEntry($data),
+                    partnerContext: null,
+                    targetGwdmVersion: Config::get('metadata.GWDM.version'),
+                    validateInput: true,
+                    validateOutput: true,
                 );
 
                 FederationJobRun::recordDatasetOutcome($gmi->getTeam(), $federation->id, $pid, $jobUuid, 'UPDATED', FederationJobRunStatus::SUCCEEDED, $attempts);
 
                 $wasUpdated = true;
-            } else {
+            } catch (MetadataNotTranslatedException $e) {
                 $this->log('info', "dataset {$pid} FAILED traser");
 
                 $metadataJson = json_encode($response->object());
                 $failure = $this->translationFailureForHistory(
-                    $traserResponse,
+                    $e->traserResponse,
                     $data,
                     fn (string $schema, string $version) => MMC::validationErrors($metadataJson, $schema, $version)
                 );

@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Models\TeamHasUser;
 use App\Models\Notification;
 use App\Services\EmailManager;
+use App\Services\AliasReplyScannerService;
 use App\Models\EnquiryThread;
 use App\Models\DatasetVersion;
 use App\Models\EnquiryMessage;
@@ -179,10 +180,6 @@ trait EnquiriesTrait
 
     public function sendEmail(string $ident, array $threadDetail, array $usersToNotify, array $jwtUser, string $currentUserPreferredEmail = 'primary'): void
     {
-        $something = null;
-        $imapUsername = config('mail.mailers.ars.imap.username');
-        list($username, $domain) = explode('@', $imapUsername);
-
         try {
             if (array_key_exists('datasets', $threadDetail['thread'])) {
                 $threadDetail['message']['message_body']['[[DATASETS]]'] = $threadDetail['thread']['datasets'];
@@ -230,8 +227,13 @@ trait EnquiriesTrait
                     ];
                 }
 
-                $from = $username . '+' . $threadDetail['thread']['unique_key'] . '@' . $domain;
-                app(EmailManager::class)->send($ident, $to, $replacements, $from);
+                app(EmailManager::class)->send(
+                    $ident,
+                    $to,
+                    $replacements,
+                    AliasReplyScannerService::fromAddress(),
+                    AliasReplyScannerService::replyToAddressFor($threadDetail['thread']['unique_key']),
+                );
             }
 
             unset($replacements);

@@ -19,6 +19,7 @@ trait MockExternalApis
     private $datasetUpdate = null;
     protected $header = [];
     protected array $traserUntranslatable = [];
+    protected bool $traserRejectsValidatedInput = false;
     /** Every translateDataModelType call, in order: payload (decoded) and schemas. */
     protected array $traserCalls = [];
     protected array $traserValidationErrors = [];
@@ -1034,7 +1035,10 @@ trait MockExternalApis
                    'inputSchema' => $inputSchema,
                    'inputVersion' => $inputVersion,
                ];
-               if (in_array($outputSchema, $this->traserUntranslatable, true)) {
+               if (
+                   in_array($outputSchema, $this->traserUntranslatable, true)
+                   || ($validateInput && $this->traserRejectsValidatedInput)
+               ) {
                    return [
                        "traser_message" => "translation failed",
                        "wasTranslated" => false,

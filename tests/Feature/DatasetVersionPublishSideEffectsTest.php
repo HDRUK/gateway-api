@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\Partner;
 use App\Services\Gwdm\SavedBy;
+use App\Services\Gwdm\SourceSchema;
 use App\Enums\DatasetOrigin;
 use App\Jobs\ExtractProjectGrantsFromMetadata;
 use App\Jobs\ExtractPublicationsFromMetadata;
@@ -53,6 +54,7 @@ class DatasetVersionPublishSideEffectsTest extends TestCase
             ],
             $team,
             SavedBy::person($user->id, DatasetOrigin::MANUAL),
+            SourceSchema::unknown(),
             null,
             null,
             targetGwdmVersion: '2.0',
@@ -68,8 +70,11 @@ class DatasetVersionPublishSideEffectsTest extends TestCase
             ['metadata' => $this->getMetadataV2p0(), 'status' => Dataset::STATUS_ACTIVE],
             $user->id,
             DatasetOrigin::MANUAL,
+            SourceSchema::unknown(),
             Partner::HDRUK,
             targetGwdmVersion: '2.0',
+            validateInput: true,
+            validateOutput: true,
         );
 
         $this->assertSame(1, DatasetVersion::where('dataset_id', $created['dataset_id'])->count());
@@ -94,6 +99,7 @@ class DatasetVersionPublishSideEffectsTest extends TestCase
             ],
             $team,
             SavedBy::person($user->id, DatasetOrigin::MANUAL),
+            SourceSchema::unknown(),
             null,
             null,
             targetGwdmVersion: '2.0',

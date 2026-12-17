@@ -12,7 +12,7 @@ use App\Models\Team;
 use App\Models\TeamHasFederation;
 use App\Services\GatewayMetadataIngestionService;
 use App\Services\FederationService;
-use App\Services\Gwdm\GwdmMetadataHandler;
+use App\Services\DatasetService;
 use Illuminate\Queue\MaxAttemptsExceededException;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -79,7 +79,6 @@ class FederatedDatasetJobsTest extends TestCase
 
         $mockGmi = $this->createMock(GatewayMetadataIngestionService::class);
         $mockGmi->method('getTeam')->willReturn($team->id);
-        $mockGmi->method('storeMetadata')->willReturn(true);
 
         $job = new CreateFederatedDatasetJob(
             $federation,
@@ -89,7 +88,7 @@ class FederatedDatasetJobsTest extends TestCase
             1,
         );
 
-        $job->handle($mockGmi, app(GwdmMetadataHandler::class));
+        $job->handle($mockGmi, app(DatasetService::class));
 
         $this->assertDatabaseHas('federation_job_runs', [
             'pid' => 'new-pid',
@@ -115,7 +114,7 @@ class FederatedDatasetJobsTest extends TestCase
             1,
         );
 
-        $job->handle(app(GatewayMetadataIngestionService::class), app(GwdmMetadataHandler::class));
+        $job->handle(app(GatewayMetadataIngestionService::class), app(DatasetService::class));
 
         Http::assertNothingSent();
         $this->assertDatabaseMissing('federation_job_runs', ['pid' => 'already-there']);
@@ -170,7 +169,7 @@ class FederatedDatasetJobsTest extends TestCase
             1,
         );
 
-        $job->handle(app(GatewayMetadataIngestionService::class));
+        $job->handle(app(GatewayMetadataIngestionService::class), app(DatasetService::class));
 
         $this->assertDatabaseHas('federation_job_runs', [
             'pid' => 'existing-pid',
@@ -213,7 +212,7 @@ class FederatedDatasetJobsTest extends TestCase
 
         $job = new ArchiveFederatedDatasetsChunk($federation, ['archive-me-1', 'archive-me-2']);
 
-        $job->handle(app(GatewayMetadataIngestionService::class));
+        $job->handle(app(GatewayMetadataIngestionService::class), app(DatasetService::class));
 
         $this->assertSame(Dataset::STATUS_ARCHIVED, $first->fresh()->status);
         $this->assertSame(Dataset::STATUS_ARCHIVED, $second->fresh()->status);
@@ -225,7 +224,7 @@ class FederatedDatasetJobsTest extends TestCase
 
         $job = new ArchiveFederatedDatasetsChunk($federation, ['never-existed']);
 
-        $job->handle(app(GatewayMetadataIngestionService::class));
+        $job->handle(app(GatewayMetadataIngestionService::class), app(DatasetService::class));
 
         $this->assertDatabaseMissing('datasets', ['pid' => 'never-existed']);
     }

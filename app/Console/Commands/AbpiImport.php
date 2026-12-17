@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Partners\Abpi\AbpiSurveyConverter;
 use App\Services\DatasetService;
 use App\Services\Gwdm\SavedBy;
+use App\Services\Gwdm\SourceSchema;
 use Illuminate\Console\Command;
 use InvalidArgumentException;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -107,6 +108,7 @@ class AbpiImport extends Command
                 ],
                 team: $team,
                 savedBy: SavedBy::person($user->id, DatasetOrigin::API),
+                sourceSchema: SourceSchema::declared('ABPI', AbpiSurveyConverter::SCHEMA_VERSION),
                 inputSchema: 'ABPI',
                 inputVersion: AbpiSurveyConverter::SCHEMA_VERSION,
                 targetGwdmVersion: '2.3',

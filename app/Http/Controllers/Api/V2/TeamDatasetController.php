@@ -514,6 +514,7 @@ class TeamDatasetController extends Controller
                 input: $input,
                 team: $team,
                 savedBy: SavedBy::person($input['user_id'], DatasetOrigin::from($input['create_origin'])),
+                sourceSchema: $this->datasetService->declaredSourceSchema($inputSchema, $inputVersion, $input['metadata']),
                 inputSchema: $inputSchema,
                 inputVersion: $inputVersion,
                 targetGwdmVersion: Config::get('metadata.GWDM.version'),
@@ -639,8 +640,11 @@ class TeamDatasetController extends Controller
                 input: $input,
                 userId: $jwtUser['id'] ?? $userId,
                 origin: DatasetOrigin::from($createOrigin),
+                sourceSchema: SourceSchema::declared($input['metadata']['schemaModel'] ?? null, $input['metadata']['schemaVersion'] ?? null),
                 partnerContext: $requestedPartner !== null ? Partner::from($requestedPartner) : null,
                 targetGwdmVersion: Config::get('metadata.GWDM.version'),
+                validateInput: $input['status'] !== Dataset::STATUS_DRAFT,
+                validateOutput: $input['status'] !== Dataset::STATUS_DRAFT,
             );
 
             Auditor::log([
