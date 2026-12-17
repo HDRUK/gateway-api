@@ -6,11 +6,13 @@ use Config;
 use Tests\TestCase;
 use App\Enums\CohortRequestStatus;
 use App\Jobs\SendEmailJob;
+use App\Mail\Email;
 use App\Jobs\TermExtraction;
 use App\Jobs\LinkageExtraction;
 use App\Models\Permission;
 use App\Models\CohortRequest;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Tests\Traits\MockExternalApis;
 use Illuminate\Support\Facades\Mail;
@@ -21,6 +23,9 @@ class CohortUserExpiryTest extends TestCase
     use MockExternalApis {
         setUp as commonSetUp;
     }
+
+    private const NHS_SDE_EXPIRED_SUBJECT = 'Your NHS Research SDE access has expired';
+    private const COHORT_DISCOVERY_EXPIRED_SUBJECT = 'Your Cohort Discovery access has expired';
 
     public function setUp(): void
     {
@@ -553,5 +558,106 @@ class CohortUserExpiryTest extends TestCase
             'cohort_request_id' => $req->id,
             'permission_id' => $perms->id,
         ]);
+    }
+
+    public function test_nhse_sde_expiry_sends_the_nhs_sde_expired_email(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-17 09:00:00'));
+        Config::set('cohort.cohort_access_expiry_time_in_days', 50);
+        Config::set('cohort.cohort_nhse_sde_access_expiry_time_in_days', 400);
+
+        $this->cohortRequestWith(
+            requestStatus: 'APPROVED',
+            updatedAt: Carbon::now()->subDays(10),
+            nhseSdeStatus: 'APPROVED',
+            nhseSdeUpdatedAt: Carbon::now()->subDays(401),
+        );
+
+        $emails = $this->runExpiryAndCollectEmails();
+
+        $this->assertSame([self::NHS_SDE_EXPIRED_SUBJECT], array_column($emails, 'subject'));
+        $body = $emails[0]['body'];
+        $this->assertStringContainsString('Your access to the NHS Research SDE datasets within Cohort Discovery Service has expired', $body);
+        $this->assertStringContainsString('Date of expiry: 2026-12-16 09:00:00', $body);
+    }
+
+    public function test_cohort_discovery_expiry_still_sends_the_cohort_discovery_expired_email(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-17 09:00:00'));
+        Config::set('cohort.cohort_access_expiry_time_in_days', 180);
+
+        $this->cohortRequestWith(
+            requestStatus: 'APPROVED',
+            updatedAt: Carbon::now()->subDays(181),
+            nhseSdeStatus: null,
+            nhseSdeUpdatedAt: null,
+        );
+
+        $emails = $this->runExpiryAndCollectEmails();
+
+        $this->assertSame([self::COHORT_DISCOVERY_EXPIRED_SUBJECT], array_column($emails, 'subject'));
+    }
+
+    public function test_both_accesses_expiring_together_send_both_expired_emails(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-17 09:00:00'));
+        Config::set('cohort.cohort_access_expiry_time_in_days', 180);
+        Config::set('cohort.cohort_nhse_sde_access_expiry_time_in_days', 400);
+
+        $this->cohortRequestWith(
+            requestStatus: 'APPROVED',
+            updatedAt: Carbon::now()->subDays(181),
+            nhseSdeStatus: 'APPROVED',
+            nhseSdeUpdatedAt: Carbon::now()->subDays(401),
+        );
+
+        $emails = $this->runExpiryAndCollectEmails();
+
+        $this->assertEqualsCanonicalizing(
+            [self::COHORT_DISCOVERY_EXPIRED_SUBJECT, self::NHS_SDE_EXPIRED_SUBJECT],
+            array_column($emails, 'subject'),
+        );
+    }
+
+    private function cohortRequestWith(string $requestStatus, Carbon $updatedAt, ?string $nhseSdeStatus, ?Carbon $nhseSdeUpdatedAt): void
+    {
+        $req = CohortRequest::create([
+            'user_id' => 1,
+            'request_status' => $requestStatus,
+            'nhse_sde_request_status' => $nhseSdeStatus,
+            'request_expire_at' => null,
+            'nhse_sde_request_expire_at' => null,
+        ]);
+
+        $cr = CohortRequest::find($req->id);
+        $cr->updated_at = $updatedAt;
+        $cr->nhse_sde_updated_at = $nhseSdeUpdatedAt;
+        $cr->save();
+    }
+
+    /**
+     * @return list<array{subject: string, body: string}>
+     */
+    private function runExpiryAndCollectEmails(): array
+    {
+        Queue::fake([LinkageExtraction::class, TermExtraction::class]);
+        Mail::fake();
+
+        $fakeMjmlRenderUrl = 'https://fake-mjml-render-service.test/render';
+        Config::set('services.mjml.render_url', $fakeMjmlRenderUrl);
+        Http::fake([
+            $fakeMjmlRenderUrl => fn ($request) => Http::response(['html' => $request['mjml']]),
+        ]);
+
+        $this->artisan('app:cohort-user-expiry')->assertExitCode(0);
+
+        $emails = [];
+        Mail::assertSent(Email::class, function (Email $mail) use (&$emails) {
+            $emails[] = ['subject' => $mail->subject, 'body' => $mail->mjmlToHtml()];
+
+            return true;
+        });
+
+        return $emails;
     }
 }
