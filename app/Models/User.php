@@ -13,7 +13,17 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Passport\HasApiTokens;
+use Laravel\Pennant\Feature;
 use Illuminate\Database\Eloquent\Relations\Pivot;
+use Hdruk\LaravelHubspotManager\Support\HubspotOwnership;
+use Hdruk\LaravelHubspotManager\Traits\HasHubspotContact;
+use Hdruk\LaravelHubspotManager\Enums\HubspotAction;
+use Hdruk\LaravelHubspotManager\Jobs\SyncContactToHubspot;
+use Illuminate\Support\Facades\Log;
+use Throwable;
+
+use LogicException;
+
 
 /**
  * @property ?Pivot $pivot
@@ -50,6 +60,7 @@ class User extends Authenticatable
     use Notifiable;
     use SoftDeletes;
     use WithJwtUser;
+    use HasHubspotContact;
 
     /**
      * The attributes that are mass assignable.
@@ -102,6 +113,10 @@ class User extends Authenticatable
         'terms' => 'boolean',
         'is_nhse_sde_approval' => 'boolean',
     ];
+
+    private const HUBSPOT_PREFIX = 'gateway';
+    private const HUBSPOT_PERSONA_CUSTODIAN = 'Data Custodian';
+    private const HUBSPOT_PERSONA_RESEARCHER = 'Researcher';
 
     public function sector(): BelongsTo
     {
@@ -209,6 +224,101 @@ class User extends Authenticatable
             && CohortRequest::grantsAccess($cohortRequest)
             && $cohortRequest->nhse_sde_request_status === 'APPROVED'
             && $cohortRequest->nhse_sde_request_expire_at === null;
+    }
+
+    public function hubspotOwnership(): HubspotOwnership
+    {
+        $env_property = $this->hubspotEnvironmentProperty()
+            ?? throw new LogicException(
+                "No HubSpot environment property for '" . app()->environment() . "'. "
+                . 'Add it to the environment map, or set HUBSPOT_INTEGRATION_ENABLED=false.'
+            );
+        $persona_property = $this->hubspotPersonaProperty();
+
+        return HubspotOwnership::owns($env_property, ...($persona_property !== null ? [$persona_property] : []));
+    }
+
+    public function toHubspotProperties(): array
+    {
+        $env_property = $this->hubspotEnvironmentProperty();
+        $persona_property = $this->hubspotPersonaProperty();
+
+        return [
+            'email' => strtolower(trim((string) $this->preferredEmailAddress())),
+            'firstname' => $this->firstname,
+            'lastname' => $this->lastname,
+            ...($env_property !== null ? [$env_property => true] : []),
+            ...($persona_property !== null ? [$persona_property => $this->hubspotPersona()] : []),
+        ];
+    }
+
+    public static function hubspotSyncEnabled(): bool
+    {
+        // An explicit 'for' scope: this function is also called
+        // in queue workers and console commands, where no user is
+        // logged in, so the scope must be global.
+        return Feature::for(null)->active('HubspotEnabled');
+    }
+
+    /**
+     * The HubSpot property flagging which environment this contact belongs to,
+     * or null for environments not in the map (e.g. testing, local).
+     */
+    private function hubspotEnvironmentProperty(): ?string
+    {
+        // We are defensive here, handling multiple possible environment names,
+        // so as not to be tripped over by some unexpected environment name in a future deployment.
+        $env_map = [
+            'development' => self::HUBSPOT_PREFIX . '_development',
+            'dev' => self::HUBSPOT_PREFIX . '_development',
+            'local' => self::HUBSPOT_PREFIX . '_development',
+            'preprod' => self::HUBSPOT_PREFIX . '_preproduction',
+            'preproduction' => self::HUBSPOT_PREFIX . '_preproduction',
+            'prod' => self::HUBSPOT_PREFIX . '_production',
+            'production' => self::HUBSPOT_PREFIX . '_production',
+        ];
+
+        return $env_map[app()->environment()] ?? null;
+    }
+
+    /**
+     * The HubSpot persona property, which only exists in production.
+     */
+    private function hubspotPersonaProperty(): ?string
+    {
+        return $this->hubspotEnvironmentProperty() === self::HUBSPOT_PREFIX . '_production'
+            ? self::HUBSPOT_PREFIX . '__prod_persona'
+            : null;
+    }
+
+    /**
+     * Queue a HubSpot sync for changes the HasHubspotContact trait cannot see,
+     * such as Team roles: they live in team_user_has_roles and are mostly removed
+     * by query-builder deletes, which fire no model events.
+     */
+    public function queueHubspotSync(): void
+    {
+        if (!static::hubspotSyncEnabled()) {
+            return;
+        }
+
+        try {
+            SyncContactToHubspot::dispatch($this, HubspotAction::Update);
+        } catch (Throwable $e) {
+            Log::warning('HubSpot sync not queued for user ' . $this->id . ': ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * The user's persona for HubSpot:
+     * Data Custodian = At least on a team + at least a Role
+     * Researcher = No Team + No Role
+     */
+    private function hubspotPersona(): string
+    {
+        return $this->teamUsers()->whereHas('roles')->exists()
+            ? self::HUBSPOT_PERSONA_CUSTODIAN
+            : self::HUBSPOT_PERSONA_RESEARCHER;
     }
 
     /**

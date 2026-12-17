@@ -155,6 +155,8 @@ class TeamUserController extends Controller
 
             $this->teamUsersHasRoles($teamHasUsers, $permissions, $teamId, $userId, $sendEmail);
 
+            User::find($userId)?->queueHubspotSync();
+
             $this->storeAuditLog($jwtUser['id'], $input['userId'], $teamId, $input, class_basename($this) . '@' . __FUNCTION__);
 
             return response()->json([
@@ -273,6 +275,8 @@ class TeamUserController extends Controller
             }
 
             $res = $this->teamUserRoles($teamId, $userId, $input, $jwtUser);
+
+            User::find($userId)?->queueHubspotSync();
 
             $this->updateAuditLog($jwtUser["id"], $userId, $teamId, $input, class_basename($this) . '@' . __FUNCTION__);
 
@@ -403,6 +407,8 @@ class TeamUserController extends Controller
                     'userId' => $item['userId'],
                     'roles' => $this->teamUserRoles($teamId, $item['userId'], $item, $jwtUser),
                 ];
+
+                User::find($item['userId'])?->queueHubspotSync();
             }
 
             $this->sendEmailUpdateToTeam($teamId);
@@ -520,6 +526,8 @@ class TeamUserController extends Controller
                 'team_id' => $teamHasUsers->team_id,
                 'user_id' => $teamHasUsers->user_id,
             ])->delete();
+
+            User::find($userId)?->queueHubspotSync();
 
             $this->destroyAuditLog($jwtUser['id'], $userId, $teamId, class_basename($this) . '@' . __FUNCTION__);
 

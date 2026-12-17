@@ -128,6 +128,8 @@ class AdminUserService
             $results[$teamId] = 'removed';
         }
 
+        $user->queueHubspotSync();
+
         return $results;
     }
 

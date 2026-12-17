@@ -1350,6 +1350,8 @@ class TeamController extends Controller
                         'team_has_user_id' => (int)$teamHasUsers->id,
                         'role_id' => (int)$roles->id,
                     ]);
+
+                    User::find((int)$value)?->queueHubspotSync();
                 }
             } else {
                 throw new NotFoundException();
@@ -1899,10 +1901,15 @@ class TeamController extends Controller
                 continue;
             }
 
-            TeamUserHasRole::where([
+            $removed = TeamUserHasRole::where([
                 'team_has_user_id' => (int)$existTeamHasUser->id,
                 'role_id' => (int)$roleId,
             ])->delete();
+
+            // Only members who actually lost the admin role need re-syncing.
+            if ($removed) {
+                User::find($existTeamHasUser->user_id)?->queueHubspotSync();
+            }
         }
 
         foreach ($users as $user) {
@@ -1915,6 +1922,8 @@ class TeamController extends Controller
                 'team_has_user_id' => (int)$teamhasUser->id,
                 'role_id' => (int)$roleId,
             ]);
+
+            User::find((int)$user)?->queueHubspotSync();
         }
     }
 

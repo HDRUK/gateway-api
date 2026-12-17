@@ -7,9 +7,12 @@ use Tests\TestCase;
 use App\Models\Role;
 use App\Models\TeamHasUser;
 use App\Models\TeamUserHasRole;
+use Laravel\Pennant\Feature;
 use Tests\Traits\Authorization;
 use App\Http\Enums\TeamMemberOf;
 use Tests\Traits\MockExternalApis;
+use Illuminate\Support\Facades\Queue;
+use Hdruk\LaravelHubspotManager\Jobs\SyncContactToHubspot;
 
 class TeamUserTest extends TestCase
 {
@@ -627,6 +630,75 @@ class TeamUserTest extends TestCase
             'message',
         ]);
         $responseDelete->assertStatus(500);
+    }
+
+    /**
+     * Team roles live in team_user_has_roles, so changing them does not save
+     * the User and the HasHubspotContact trait never sees it. The persona
+     * HubSpot holds must still follow (GAT-9880).
+     *
+     * Sync is switched on only after setup, so a job queued when the user
+     * was created cannot satisfy the assertion. The environment is set to
+     * prod because 'testing' has no HubSpot property. MockExternalApis fakes
+     * only a few named jobs, so the sync job is faked here; otherwise it runs
+     * on the sync queue and tries to reach HubSpot.
+     */
+    public function test_adding_a_team_role_queues_a_hubspot_sync_for_that_user(): void
+    {
+        $teamId = $this->createTeam();
+        $userId = $this->createUser();
+        $this->cleanTeamUserRoles($teamId, $userId);
+
+        Queue::fake([SyncContactToHubspot::class]);
+        Feature::activate('HubspotEnabled');
+        $this->app['env'] = 'prod';
+
+        $this->json('POST', 'api/v1/teams/' . $teamId . '/users', [
+            'userId' => $userId,
+            'roles' => ['developer'],
+        ], $this->header)->assertStatus(201);
+
+        Queue::assertPushed(
+            SyncContactToHubspot::class,
+            fn (SyncContactToHubspot $job) => $job->userId === $userId,
+        );
+    }
+
+    public function test_removing_a_user_from_a_team_queues_a_hubspot_sync_for_that_user(): void
+    {
+        $teamId = $this->createTeam();
+        $userId = $this->createUser();
+        $this->cleanTeamUserRoles($teamId, $userId);
+        $this->createTeamRoles($teamId, $userId, ['developer']);
+
+        Queue::fake([SyncContactToHubspot::class]);
+        Feature::activate('HubspotEnabled');
+        $this->app['env'] = 'prod';
+
+        $this->json('DELETE', 'api/v1/teams/' . $teamId . '/users/' . $userId, [], $this->header)
+            ->assertStatus(200);
+
+        Queue::assertPushed(
+            SyncContactToHubspot::class,
+            fn (SyncContactToHubspot $job) => $job->userId === $userId,
+        );
+    }
+
+    public function test_team_role_changes_queue_nothing_while_hubspot_sync_is_off(): void
+    {
+        $teamId = $this->createTeam();
+        $userId = $this->createUser();
+        $this->cleanTeamUserRoles($teamId, $userId);
+
+        Queue::fake([SyncContactToHubspot::class]);
+        Feature::deactivate('HubspotEnabled');
+
+        $this->json('POST', 'api/v1/teams/' . $teamId . '/users', [
+            'userId' => $userId,
+            'roles' => ['developer'],
+        ], $this->header)->assertStatus(201);
+
+        Queue::assertNotPushed(SyncContactToHubspot::class);
     }
 
     private function createTeam()

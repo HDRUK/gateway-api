@@ -45,6 +45,7 @@ class FeatureSeeder extends Seeder
         // Tokenised share links for anonymous collaborative dataset
         // onboarding (DatasetCollabController). Off = collab routes 404.
         'CollaborativeMetadataOnboarding' => false,
+        'HubspotEnabled' => false,
     ];
 
     public function run(): void

@@ -38,6 +38,14 @@ Route::get('/sync_hubspot_contacts', function (Request $reqest) {
     ], 200);
 });
 
+Route::get('/hubspot_sync', function () {
+    Artisan::call('hubspot:sync');
+
+    return response()->json([
+        'message' => 'ok',
+    ], 200);
+});
+
 Route::get('/gateway_metadata_ingestion', function (Request $request) {
     Artisan::call('app:gateway-metadata-ingestion');
 
