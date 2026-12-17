@@ -3,7 +3,7 @@
 use App\DeploymentSteps\DeploymentStep;
 
 /**
- * Seed the `HubspotEnabled` flag (GAT-9880), so it is present in the
+ * Seed the `HubspotEnabled` flag, so it is present in the
  * `features` table and can be switched on per environment without a deploy.
  *
  * The flag gates laravel-hubspot-manager: with it on, Gateway users are synced
