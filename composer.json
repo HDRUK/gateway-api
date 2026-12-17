@@ -15,17 +15,22 @@
         {
             "type": "vcs",
             "url": "https://github.com/HDRUK/laravel-error-handler.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/HDRUK/laravel-hubspot-manager.git"
         }
     ],
     "require": {
         "php": "^8.3",
         "darkaonline/l5-swagger": "^8.4",
-        "hdruk/laravel-error-handler": "dev-main",
         "google/cloud-bigquery": "^1.35",
         "google/cloud-logging": "^1.30",
         "google/cloud-pubsub": "^2.1",
         "google/cloud-secret-manager": "^2.1",
         "guzzlehttp/guzzle": "^7.2",
+        "hdruk/laravel-error-handler": "dev-main",
+        "hdruk/laravel-hubspot-manager": "^1.0",
         "intervention/image": "^3.7",
         "jumbojett/openid-connect-php": "dev-update-redirect-return",
         "laravel/framework": "^12.0",
