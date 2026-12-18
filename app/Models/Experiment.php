@@ -31,8 +31,10 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  *     @OA\Property(property="percentage", type="integer", minimum=1, maximum=100, example=100),
  *   ),
  *   @OA\Property(property="trigger", type="object",
- *     @OA\Property(property="on", type="string", enum={"load","delay","exitIntent"}, example="load"),
+ *     @OA\Property(property="on", type="string", enum={"load","delay","exitIntent","event"}, example="load"),
  *     @OA\Property(property="delaySeconds", type="integer", example=10),
+ *     @OA\Property(property="event", type="string", maxLength=100, description="App event that opens the prompt when on is event", example="section.enter"),
+ *     @OA\Property(property="target", type="string", maxLength=255, description="Only this target of the event, or any when empty", example="coverage"),
  *     @OA\Property(property="frequency", type="string", enum={"once","untilAnswered","always"}, example="untilAnswered"),
  *   ),
  *   @OA\Property(property="starts_at", type="string", format="date", nullable=true, example="2026-11-01"),
@@ -63,8 +65,9 @@ class Experiment extends Model
     public const TRIGGER_LOAD = 'load';
     public const TRIGGER_DELAY = 'delay';
     public const TRIGGER_EXIT_INTENT = 'exitIntent';
+    public const TRIGGER_EVENT = 'event';
 
-    public const TRIGGERS = [self::TRIGGER_LOAD, self::TRIGGER_DELAY, self::TRIGGER_EXIT_INTENT];
+    public const TRIGGERS = [self::TRIGGER_LOAD, self::TRIGGER_DELAY, self::TRIGGER_EXIT_INTENT, self::TRIGGER_EVENT];
 
     public const FREQUENCIES = ['once', 'untilAnswered', 'always'];
 

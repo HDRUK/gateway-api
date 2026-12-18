@@ -1702,7 +1702,7 @@ class CohortRequestController extends Controller
 
             $replacements = [
                 '[[USER_FIRSTNAME]]' => $user['firstname'],
-                '[[EXPIRE_DATE]]' => $cohort['request_expire_at'],
+                '[[EXPIRE_DATE]]' => $cohort->calculateTrueExpiry()?->toDateTimeString() ?? '',
                 '[[NHS_EXPIRY_DATE]]' => $cohort['nhse_sde_request_expire_at'],
                 '[[CURRENT_YEAR]]' => date('Y'),
                 '[[USER_EMAIL]]' => $userEmail,
