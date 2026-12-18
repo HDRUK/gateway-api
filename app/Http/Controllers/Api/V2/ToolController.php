@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api\V2;
 use Config;
 use Auditor;
 use Exception;
+use App\Context\PartnerContext;
+use App\Exceptions\NotFoundException;
 use App\Models\Tool;
 use App\Models\Collection;
 use Illuminate\Http\Request;
@@ -97,7 +99,7 @@ class ToolController extends Controller
             $perPage = request('per_page', Config::get('constants.per_page'));
 
             // Perform query for the matching tools with filters, sorting, and pagination
-            $tools = Tool::with([
+            $tools = Tool::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->with([
                 'user',
                 'tag',
                 'team',
@@ -201,6 +203,10 @@ class ToolController extends Controller
                 'message' => 'success',
                 'data' => $tool,
             ], Config::get('statuscodes.STATUS_OK.code'));
+        } catch (NotFoundException $e) {
+            return response()->json([
+                'message' => Config::get('statuscodes.STATUS_NOT_FOUND.message'),
+            ], Config::get('statuscodes.STATUS_NOT_FOUND.code'));
         } catch (Exception $e) {
             Auditor::log([
                 'action_type' => 'EXCEPTION',

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Context\PartnerContext;
 use App\Http\Traits\DatasetFetch;
 use App\Models\Base\BaseTypesenseModel;
 use App\Models\Traits\SortManager;
@@ -37,6 +38,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  *     enum={"ACTIVE","DRAFT","ARCHIVED"},
  *     example="ACTIVE"
  *   ),
+ *   @OA\Property(property="partner_context", type="string", example="HDRUK"),
  *   @OA\Property(property="created_at", type="string", format="date-time", example="2024-01-15T10:30:00Z"),
  *   @OA\Property(property="updated_at", type="string", format="date-time", example="2024-06-01T08:00:00Z"),
  * )
@@ -78,6 +80,7 @@ class Publication extends BaseTypesenseModel
         'team_id',
         'status',
         'first_publication_date',
+        'partner_context',
     ];
 
     protected static array $sortableColumns = [
@@ -227,6 +230,21 @@ class Publication extends BaseTypesenseModel
             ->all();
     }
 
+    /**
+     * Restrict to publications visible in the given partner context.
+     * See PartnerContext::readableContextsFor() for the HDRUK flag rules;
+     * other contexts are isolated. A null context applies no restriction.
+     */
+    public function scopeForPartnerContext(Builder $query, ?string $partnerContext): Builder
+    {
+        $readable = $partnerContext ? PartnerContext::readableContextsFor($partnerContext) : null;
+
+        return $query->when(
+            $readable !== null,
+            fn ($q) => $q->whereIn('partner_context', $readable)
+        );
+    }
+
     public function toSearchableArray(): array
     {
         return [
@@ -241,6 +259,7 @@ class Publication extends BaseTypesenseModel
             'datasetTitles'    => $this->facetDatasetTitles(),
             'datasetLinkTypes' => $this->facetDatasetLinkTypes(),
             'status'           => $this->status,
+            'partnerContext'   => $this->partner_context ?? config('partners.default'),
         ];
     }
 
@@ -268,6 +287,7 @@ class Publication extends BaseTypesenseModel
                 [ 'name' => 'datasetTitles',    'type' => 'string[]', 'facet' => true, 'optional' => true ],
                 [ 'name' => 'datasetLinkTypes', 'type' => 'string[]', 'facet' => true, 'optional' => true ],
                 [ 'name' => 'status',           'type' => 'string', ],
+                [ 'name' => 'partnerContext',   'type' => 'string', 'optional' => true, ],
             ],
         ];
     }

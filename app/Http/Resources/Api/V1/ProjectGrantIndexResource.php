@@ -24,6 +24,7 @@ class ProjectGrantIndexResource extends JsonResource
             'user_id' => $grant->user_id,
             'team_id' => $grant->team_id,
             'pid' => $grant->pid,
+            'partner_context' => $grant->partner_context,
             'latest_version' => $latest ? (new ProjectGrantVersionResource($latest))->resolve($request) : null,
             'created_at' => $grant->created_at,
             'updated_at' => $grant->updated_at,

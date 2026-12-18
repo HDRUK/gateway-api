@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Context\PartnerContext;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -22,6 +24,7 @@ class ProjectGrant extends Model
         'pid',
         'user_id',
         'team_id',
+        'partner_context',
     ];
 
     public function user(): BelongsTo
@@ -61,5 +64,20 @@ class ProjectGrant extends Model
             'project_grant_id',
             'dataset_id'
         )->withTimestamps();
+    }
+
+    /**
+     * Restrict to project grants visible in the given partner context.
+     * See PartnerContext::readableContextsFor() for the HDRUK flag rules;
+     * other contexts are isolated. A null context applies no restriction.
+     */
+    public function scopeForPartnerContext(Builder $query, ?string $partnerContext): Builder
+    {
+        $readable = $partnerContext ? PartnerContext::readableContextsFor($partnerContext) : null;
+
+        return $query->when(
+            $readable !== null,
+            fn ($q) => $q->whereIn('partner_context', $readable)
+        );
     }
 }
