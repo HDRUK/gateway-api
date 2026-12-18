@@ -52,6 +52,63 @@ class LogSearchAnalyticsTest extends TestCase
         $this->assertSame('HDRUK', $result['dataSource']);
     }
 
+    /** The row the job sends to BigQuery for $data. */
+    private function rowFor(SearchAnalyticsData $data): array
+    {
+        $row = null;
+        $bigQuery = Mockery::mock(BigQueryService::class);
+        $bigQuery->shouldReceive('insertRow')->once()
+            ->andReturnUsing(function ($dataset, $table, array $sent) use (&$row) {
+                $row = $sent;
+            });
+
+        (new LogSearchAnalytics($data))->handle($bigQuery);
+
+        return $row;
+    }
+
+    public function test_page_results_are_unchanged_without_similarities(): void
+    {
+        // Regression: keyword searches log exactly what they did before.
+        $row = $this->rowFor(new SearchAnalyticsData(
+            uuid: 'abc-123',
+            entityType: 'datasets',
+            searchTerm: 'asthma',
+            filters: [],
+            dataSource: 'HDRUK',
+            entityIds: ['7', '3'],
+            entitiesReturned: 2,
+        ));
+
+        $this->assertSame(['entity_ids' => ['7', '3']], json_decode($row['PageResults'], true));
+    }
+
+    public function test_page_results_carry_each_results_similarity(): void
+    {
+        // Inside the existing JSON column, so the BigQuery table needs no change.
+        $row = $this->rowFor(new SearchAnalyticsData(
+            uuid: 'abc-123',
+            entityType: 'datasets',
+            searchTerm: 'asthma',
+            filters: ['semantic' => true],
+            dataSource: 'HDRUK',
+            entityIds: ['7', '3'],
+            entitiesReturned: 2,
+            similarities: [
+                ['id' => 7, 'tier' => 'strong', 'distance' => 0.1],
+                ['id' => 3, 'tier' => 'exact', 'distance' => null],
+            ],
+        ));
+
+        $this->assertSame([
+            'entity_ids' => ['7', '3'],
+            'similarity' => [
+                ['id' => 7, 'tier' => 'strong', 'distance' => 0.1],
+                ['id' => 3, 'tier' => 'exact', 'distance' => null],
+            ],
+        ], json_decode($row['PageResults'], true));
+    }
+
     public function test_handle_logs_and_does_not_propagate_when_bigquery_insert_fails(): void
     {
         $handler = new TestHandler();

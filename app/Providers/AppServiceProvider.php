@@ -109,5 +109,10 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('api', function (Request $request) {
             return Limit::perMinute(config('gateway.rate_limit'))->by($request->user()?->id ?: $request->ip());
         });
+
+        RateLimiter::for('embedded-search', function (Request $request) {
+            return Limit::perMinute(config('typesense.search_rate_limit', 30))
+                ->by($request->user()?->id ?: $request->ip());
+        });
     }
 }
