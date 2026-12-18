@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "0861c3ef1a3c534e6905c23e625b36f9",
+    "content-hash": "216342b9160edafee7e4fe578adea562",
     "packages": [
         {
             "name": "brick/math",
@@ -2448,6 +2448,81 @@
                 "issues": "https://github.com/HDRUK/laravel-error-handler/issues"
             },
             "time": "2026-09-09T15:00:23+00:00"
+        },
+        {
+            "name": "hdruk/laravel-hubspot-manager",
+            "version": "1.0.2",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/HDRUK/laravel-hubspot-manager.git",
+                "reference": "342a2f0538bd29e6ed35ce6f9c24468620078347"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/HDRUK/laravel-hubspot-manager/zipball/342a2f0538bd29e6ed35ce6f9c24468620078347",
+                "reference": "342a2f0538bd29e6ed35ce6f9c24468620078347",
+                "shasum": ""
+            },
+            "require": {
+                "illuminate/bus": "^11.0 || ^12.0",
+                "illuminate/cache": "^11.0 || ^12.0",
+                "illuminate/http": "^11.0 || ^12.0",
+                "illuminate/queue": "^11.0 || ^12.0",
+                "illuminate/support": "^11.0 || ^12.0"
+            },
+            "require-dev": {
+                "larastan/larastan": "^2.0 || ^3.0",
+                "orchestra/testbench": "^9.0 || ^10.0",
+                "phpunit/phpunit": "^10.0 || ^11.0"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "Hdruk\\LaravelHubspotManager\\Providers\\LaravelHubspotManagerProvider"
+                    ],
+                    "aliases": {
+                        "Hubspot": "Hdruk\\LaravelHubspotManager\\Facades\\Hubspot"
+                    }
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Hdruk\\LaravelHubspotManager\\": "src/"
+                }
+            },
+            "autoload-dev": {
+                "psr-4": {
+                    "Hdruk\\LaravelHubspotManager\\Tests\\": "tests/"
+                }
+            },
+            "scripts": {
+                "test": [
+                    "vendor/bin/phpunit"
+                ],
+                "analyse": [
+                    "phpstan analyse --memory-limit=1G"
+                ],
+                "check": [
+                    "@analyse",
+                    "@test"
+                ]
+            },
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Loki Sinclair",
+                    "email": "loki.sinclair@hdruk.ac.uk"
+                }
+            ],
+            "description": "A laravel extension to make use of HubSpot user management",
+            "support": {
+                "source": "https://github.com/HDRUK/laravel-hubspot-manager/tree/1.0.2",
+                "issues": "https://github.com/HDRUK/laravel-hubspot-manager/issues"
+            },
+            "time": "2026-11-17T14:59:22+00:00"
         },
         {
             "name": "intervention/gif",
@@ -16188,5 +16263,5 @@
     "platform-overrides": {
         "php": "8.3.33"
     },
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.11.0"
 }
