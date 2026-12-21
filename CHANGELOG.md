@@ -1,3 +1,19 @@
+## [2.62.0](https://github.com/HDRUK/gateway-api/compare/v2.61.0...v2.62.0) (2026-12-21)
+
+### ✨ Features
+
+* **GAT-10001:** accept event triggers on experiments (#1976) ([dc36202](https://github.com/HDRUK/gateway-api/commit/dc3620280650d2c1a632983c531f33c1e98f7c2d)), closes [GAT-10001](undefinedGAT-10001)
+* **GAT-10011:** partner feedback (#1975) ([2a7fba3](https://github.com/HDRUK/gateway-api/commit/2a7fba3fbb5f38e5ee05e8f47d84cf56d820d08b)), closes [GAT-10011](undefinedGAT-10011)
+* **GAT-9631:** federated creates save through the dataset pipeline ([ea11b4b](https://github.com/HDRUK/gateway-api/commit/ea11b4baec28e950e18233ee97a4e30621ad60cb)), closes [GAT-9631](undefinedGAT-9631)
+* **GAT-9631:** federated updates save through the dataset pipeline ([e0c2834](https://github.com/HDRUK/gateway-api/commit/e0c2834d647333b6b16d4bb136c5a3c851629cad)), closes [GAT-9631](undefinedGAT-9631)
+* **GAT-9903:** uploaded datasets save through the dataset pipeline ([d1a1cfc](https://github.com/HDRUK/gateway-api/commit/d1a1cfc72eebf134ab4b0f489f92f370c695e80b)), closes [GAT-9903](undefinedGAT-9903)
+* **GAT-9999:** Fixes tilt/helm under gateway to be slightly more per… (#1974) ([ac0922c](https://github.com/HDRUK/gateway-api/commit/ac0922c131f63d043e99fd0b704aa3ad0c9b102a)), closes [gateway](undefinedgateway)
+
+### 🐛 Bug Fixes
+
+* **GAT-9631:** federated datasets record the schema their catalogue declares ([2f059d1](https://github.com/HDRUK/gateway-api/commit/2f059d142a4ebef805cbede884287843559b105c)), closes [GAT-9631](undefinedGAT-9631)
+* **GAT-9948:** Fix for SAIL enquiries (#1970) ([ec055a1](https://github.com/HDRUK/gateway-api/commit/ec055a1e48125b4e15f8e9f4557ebd382a2cc339))
+
 ## [2.61.0](https://github.com/HDRUK/gateway-api/compare/v2.60.0...v2.61.0) (2026-12-10)
 
 ### ✨ Features
