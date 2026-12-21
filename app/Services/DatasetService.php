@@ -316,6 +316,11 @@ class DatasetService
         ];
     }
 
+    public function declaredSourceSchema(?string $inputSchema, ?string $inputVersion, mixed $metadata): SourceSchema
+    {
+        return SourceSchema::declared($inputSchema, $inputVersion, $this->extractMetadata($metadata));
+    }
+
     /**
      * Create a new dataset, translating metadata via MMC/TRASER.
      *
@@ -329,6 +334,7 @@ class DatasetService
         array $input,
         Team $team,
         SavedBy $savedBy,
+        SourceSchema $sourceSchema,
         ?string $inputSchema,
         ?string $inputVersion,
         string $targetGwdmVersion,
@@ -363,7 +369,6 @@ class DatasetService
 
         $input['metadata']['original_metadata'] = $input['metadata']['metadata'];
         $input['metadata']['metadata'] = $traserResponse['metadata'];
-        $sourceSchema = SourceSchema::declared($inputSchema, $inputVersion, $input['metadata']);
 
         $pid = $input['pid'] ?? (string) Str::uuid();
         $isCohortDiscovery = $input['is_cohort_discovery'] ?? false;
@@ -453,10 +458,11 @@ class DatasetService
         array $input,
         int $userId,
         DatasetOrigin $origin,
+        SourceSchema $sourceSchema,
         ?Partner $partnerContext,
         string $targetGwdmVersion,
-        bool $validateInput = true,
-        bool $validateOutput = true,
+        bool $validateInput,
+        bool $validateOutput,
     ): int {
         $payload = $this->extractMetadata($input['metadata']);
         $payload['extra'] = [
@@ -470,7 +476,6 @@ class DatasetService
         $inputSchema = $input['metadata']['schemaModel'] ?? null;
         $inputVersion = $input['metadata']['schemaVersion'] ?? null;
         $submittedMetadata = $payload['metadata'];
-        $isDraft = $input['status'] === Dataset::STATUS_DRAFT;
 
         $traserResponse = MMC::translateDataModelType(
             json_encode($payload),
@@ -478,8 +483,8 @@ class DatasetService
             $targetGwdmVersion,
             $inputSchema,
             $inputVersion,
-            ! $isDraft && $validateInput,
-            ! $isDraft && $validateOutput,
+            $validateInput,
+            $validateOutput,
         );
 
         if (! $traserResponse['wasTranslated']) {
@@ -500,8 +505,7 @@ class DatasetService
             $gwdm,
             $submittedMetadata,
             $latest,
-            $inputSchema,
-            $inputVersion,
+            $sourceSchema,
             $targetGwdmVersion,
         ) {
             $dataset->update([
@@ -522,7 +526,7 @@ class DatasetService
                 $gwdm,
                 $submittedMetadata,
                 $latest,
-                SourceSchema::declared($inputSchema, $inputVersion),
+                $sourceSchema,
                 SavedBy::person($userId, $origin),
                 $input['status'] === Dataset::STATUS_ACTIVE,
                 $targetGwdmVersion,

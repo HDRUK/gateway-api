@@ -461,6 +461,10 @@ class DatasetVersion extends BaseTypesenseModel
             'highlight_fields' => 'abstract,description',
             'highlight_start_tag' => '<em>',
             'highlight_end_tag' => '</em>',
+            // Whole field, highlighted. Without this Typesense cuts any field
+            // over 30 tokens to 4 tokens either side of the match, leaving
+            // the card a few words of its abstract.
+            'highlight_full_fields' => 'abstract,description',
             // Explicit rather than relying on the Typesense default so
             // "tumor" continues to match "tumour" per GAT ticket acceptance
             // criteria even if that default ever changes upstream.

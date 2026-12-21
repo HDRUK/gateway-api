@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use Config;
 use App\Models\Dataset;
 use App\Services\Gwdm\SavedBy;
+use App\Services\Gwdm\SourceSchema;
 use App\Enums\DatasetOrigin;
 use App\Models\DatasetVersion;
 use App\Enums\Partner;
@@ -51,6 +52,7 @@ class DatasetServiceUpdateTest extends TestCase
             ],
             $team,
             SavedBy::person($user->id, DatasetOrigin::MANUAL),
+            SourceSchema::unknown(),
             null,
             null,
             targetGwdmVersion: '2.0',
@@ -76,8 +78,11 @@ class DatasetServiceUpdateTest extends TestCase
                 ['metadata' => $this->getMetadataV2p0(), 'status' => Dataset::STATUS_ACTIVE],
                 $otherUser->id,
                 DatasetOrigin::MANUAL,
+                SourceSchema::unknown(),
                 Partner::CRUK,
                 targetGwdmVersion: '2.0',
+                validateInput: true,
+                validateOutput: true,
             );
             $this->fail('Expected the update to refuse to replace a version published mid-save.');
         } catch (\RuntimeException $e) {
@@ -103,6 +108,7 @@ class DatasetServiceUpdateTest extends TestCase
             ],
             $team,
             SavedBy::person($user->id, DatasetOrigin::MANUAL),
+            SourceSchema::unknown(),
             null,
             null,
             targetGwdmVersion: '2.0',
@@ -130,8 +136,11 @@ class DatasetServiceUpdateTest extends TestCase
                 ['metadata' => $metadata, 'status' => Dataset::STATUS_DRAFT],
                 $user->id,
                 DatasetOrigin::MANUAL,
+                SourceSchema::unknown(),
                 Partner::HDRUK,
                 targetGwdmVersion: '2.0',
+                validateInput: false,
+                validateOutput: false,
             );
             $this->fail('Expected the update to refuse to replace a version published mid-save.');
         } catch (\RuntimeException $e) {
@@ -161,6 +170,7 @@ class DatasetServiceUpdateTest extends TestCase
             ],
             $team,
             SavedBy::person($user->id, DatasetOrigin::MANUAL),
+            SourceSchema::unknown(),
             null,
             null,
             targetGwdmVersion: '2.0',
@@ -172,8 +182,11 @@ class DatasetServiceUpdateTest extends TestCase
             input: ['metadata' => $this->getMetadataV2p1(), 'status' => Dataset::STATUS_ACTIVE],
             userId: $user->id,
             origin: DatasetOrigin::MANUAL,
+            sourceSchema: SourceSchema::unknown(),
             partnerContext: null,
             targetGwdmVersion: '2.1',
+            validateInput: true,
+            validateOutput: true,
         );
 
         $saved = DatasetVersion::where('dataset_id', $created['dataset_id'])->orderByDesc('version')->firstOrFail();
@@ -197,6 +210,7 @@ class DatasetServiceUpdateTest extends TestCase
             ],
             $team,
             SavedBy::person($user->id, DatasetOrigin::MANUAL),
+            SourceSchema::unknown(),
             null,
             null,
             targetGwdmVersion: '2.0',
@@ -212,8 +226,11 @@ class DatasetServiceUpdateTest extends TestCase
             ],
             $user->id,
             DatasetOrigin::MANUAL,
+            SourceSchema::unknown(),
             Partner::HDRUK,
             targetGwdmVersion: '2.0',
+            validateInput: true,
+            validateOutput: true,
         );
 
         $this->assertTrue((bool) Dataset::findOrFail($created['dataset_id'])->is_cohort_discovery);

@@ -8,4 +8,5 @@ enum DatasetOrigin: string
     case API = 'API';
     case GMI = 'GMI';
     case COLLAB = 'COLLAB';
+    case UPLOAD = 'UPLOAD';
 }

@@ -19,7 +19,7 @@ use App\Models\TeamHasFederation;
 use App\Services\FederationService;
 use App\Services\GatewayMetadataIngestionService;
 use App\Services\GoogleSecretManagerService;
-use App\Services\Gwdm\GwdmMetadataHandler;
+use App\Services\DatasetService;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Config;
@@ -517,8 +517,9 @@ class ProcessFederationJobTest extends TestCase
         $mockGsms = $this->createMock(GoogleSecretManagerService::class);
         $mockGmi = $this->createMock(GatewayMetadataIngestionService::class);
         $mockGmi->method('getTeam')->willReturn($team->id);
-        $mockGmi->method('storeMetadata')
-            ->willThrowException(new \Exception('meaningful error from storeMetadata'));
+        $mockDatasets = $this->createMock(DatasetService::class);
+        $mockDatasets->method('create')
+            ->willThrowException(new \Exception('meaningful error from the save'));
 
         Http::fake([
             $this->datasetUrlPattern('new-pid') => Http::response(['metadata' => []], 200),
@@ -539,14 +540,14 @@ class ProcessFederationJobTest extends TestCase
             $mockGmi,
             'job_uuid',
             1,
-            app(GwdmMetadataHandler::class),
+            $mockDatasets,
         );
 
         Log::shouldHaveReceived('error')
             ->once()
             ->withArgs(
                 fn (string $msg) =>
-                str_contains($msg, 'meaningful error from storeMetadata')
+                str_contains($msg, 'meaningful error from the save')
             );
     }
 
@@ -559,7 +560,8 @@ class ProcessFederationJobTest extends TestCase
         $mockGsms = $this->createMock(GoogleSecretManagerService::class);
         $mockGmi  = $this->createMock(GatewayMetadataIngestionService::class);
         $mockGmi->method('getTeam')->willReturn($team->id);
-        $mockGmi->method('storeMetadata')
+        $mockDatasets = $this->createMock(DatasetService::class);
+        $mockDatasets->method('create')
             ->willThrowException(new \Exception($sensitiveMessage));
 
         Http::fake([
@@ -578,7 +580,7 @@ class ProcessFederationJobTest extends TestCase
             $mockGmi,
             'test-job-uuid',
             1,
-            app(GwdmMetadataHandler::class),
+            $mockDatasets,
         );
 
         $record = \App\Models\FederationJobRun::where('pid', 'new-pid')->first();
@@ -628,7 +630,8 @@ class ProcessFederationJobTest extends TestCase
             $mockGsms,
             $mockGmi,
             'test-job-uuid',
-            1
+            1,
+            app(DatasetService::class),
         );
 
         $record = \App\Models\FederationJobRun::where('pid', 'existing-pid')->first();
@@ -865,7 +868,6 @@ class ProcessFederationJobTest extends TestCase
 
         $mockGmi = $this->createMock(GatewayMetadataIngestionService::class);
         $mockGmi->method('getTeam')->willReturn($team->id);
-        $mockGmi->method('storeMetadata')->willReturn(true);
 
         $created = $this->makeTrait()->createFederatedDataset(
             $federation,
@@ -875,7 +877,7 @@ class ProcessFederationJobTest extends TestCase
             $mockGmi,
             'job-uuid-create-success',
             1,
-            app(GwdmMetadataHandler::class),
+            app(DatasetService::class),
         );
 
         $this->assertTrue($created);
@@ -910,7 +912,7 @@ class ProcessFederationJobTest extends TestCase
             $gmi,
             'job-uuid-gwdm-version',
             1,
-            app(GwdmMetadataHandler::class),
+            app(DatasetService::class),
         );
 
         $this->assertTrue($created);
@@ -942,7 +944,7 @@ class ProcessFederationJobTest extends TestCase
             $gmi,
             'job-uuid-create-404',
             1,
-            app(GwdmMetadataHandler::class),
+            app(DatasetService::class),
         );
 
         $this->assertFalse($created);
@@ -982,6 +984,7 @@ class ProcessFederationJobTest extends TestCase
             $gmi,
             'job-uuid-update-success',
             1,
+            app(DatasetService::class),
         );
 
         $this->assertTrue($updated);

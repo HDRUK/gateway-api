@@ -1,21 +1,44 @@
 {
     "name": "gateway-api",
 
-    "gatewayWeb2Root": "/Users/lokisinclair/Development/HDRUK/gateway-web-2",
+    "gatewayWeb2Enabled": true,
+    "gatewayWeb2Root": "../gateway-web-2",
 
-    "traserServiceRoot": "/Users/lokisinclair/Development/HDRUK/traser",
-    "tedServiceRoot": "/Users/lokisinclair/Development/HDRUK/term-extraction-director",
-    "gmiServiceRoot": "/Users/lokisinclair/Development/HDRUK/federated_metadata_mk2",
-    "searchServiceRoot": "/Users/lokisinclair/Development/HDRUK/search-service",
-    "qbServiceRoot": "/Users/lokisinclair/Development/HDRUK/qb-service",
-    "darasServiceRoot": "/Users/lokisinclair/Development/HDRUK/dar-service",
-    "clamavServiceRoot": "/Users/lokisinclair/Development/HDRUK/clamav-scanner",
-    "traserEnabled": true,
-    "tedEnabled": true,
-    "gmiEnabled": true,
-    "searchEnabled": true,
-    "qbEnabled": true,
-    "darasEnabled": true,
-    "clamavEnabled": true,
-    "dtaWebEnabled": false
+    "traserEnabled": false,
+    "traserServiceRoot": "../traser",
+
+    "tedEnabled": false,
+    "tedServiceRoot": "../term-extraction-director",
+
+    "gmiEnabled": false,
+    "gmiServiceRoot": "../federated_metadata_mk2",
+
+    "searchEnabled": false,
+    "searchServiceRoot": "../search-service",
+
+    "qbEnabled": false,
+    "qbServiceRoot": "../qb-service",
+
+    "darasEnabled": false,
+    "darasServiceRoot": "../dar-service",
+
+    "clamavEnabled": false,
+    "clamavServiceRoot": "../clamav-scanner",
+
+    "dtaWebEnabled": false,
+    "dtaWebRoot": "../dta-web",
+
+    "mysqlEnabled": false,
+    "mysqlRoot": "",
+
+    "mailhogEnabled": false,
+    "mailhogRoot": "",
+
+    "datasetServiceEnabled": false,
+    "datasetServiceRoot": "",
+
+    "redisEnabled": true,
+    "typesenseEnabled": true,
+
+    "apiEnv": {}
 }

@@ -17,7 +17,7 @@ An experiment runs while its `status` is `active` and today falls between `start
 -   `audience`: `all`, `logged_in`, `logged_out`, or `user_ids`. `logged_out` is only shown on `/active`, since signed-in users call `/active/me`. `user_ids` are stored as integers, even when sent as numeric strings.
 -   `percentage`: assignment is stable per user, or per `x-request-session-id` when signed out (`crc32` bucket).
 
-`trigger.on` is `load`, `delay` or `exitIntent`. The active endpoints also return `endsAt` (`Y-m-d` or null), so the web can expire its dismissal cookie when the experiment ends.
+`trigger.on` is `load`, `delay`, `exitIntent` or `event`. `delay` needs `trigger.delaySeconds`; `event` needs `trigger.event` (the app event, up to 100 characters, e.g. `section.enter`) and takes an optional `trigger.target` (up to 255 characters, e.g. a form section). The API stores these as given and does not check event names: the web owns them. The active endpoints also return `endsAt` (`Y-m-d` or null), so the web can expire its dismissal cookie when the experiment ends.
 
 Only answers to question blocks (`rating`, `choice`, `textInput`, `abChoice`) are sent on:
 

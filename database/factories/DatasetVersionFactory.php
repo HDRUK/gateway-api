@@ -49,7 +49,7 @@ class DatasetVersionFactory extends Factory
         $origin = Dataset::whereKey($attributes['dataset_id'])->value('create_origin');
 
         return match ($origin) {
-            Dataset::ORIGIN_GMI => SourceSchema::gmi(),
+            Dataset::ORIGIN_GMI => SourceSchema::declared('HDRUK', null),
             Dataset::ORIGIN_MANUAL => SourceSchema::declared(self::FORM_SCHEMA_MODEL, self::FORM_SCHEMA_VERSION),
             default => $this->apiSchema($attributes['dataset_id']),
         };

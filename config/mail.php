@@ -56,6 +56,9 @@ return [
                 'protocol'      => env('ARS_IMAP_PROTOCOL'),
             ],
             'inbox' => env('ARS_IMAP_INBOX_NAME'),
+            // Stable From for enquiry thread emails; falls back to mail.from.address.
+            // The per-thread +alias is sent as Reply-To instead.
+            'from_address' => env('ARS_FROM_ADDRESS'),
         ],
 
         'ses' => [

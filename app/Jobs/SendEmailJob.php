@@ -26,12 +26,14 @@ class SendEmailJob implements ShouldQueue
     private $template = null;
     private $replacements = [];
     private $fromAddress = '';
+    private ?string $replyToAddress = null;
 
     /**
      * Create a new job instance.
      */
-    public function __construct(array $to, EmailTemplate $template, array $replacements, $fromAddress = null)
+    public function __construct(array $to, EmailTemplate $template, array $replacements, $fromAddress = null, ?string $replyToAddress = null)
     {
+        $this->replyToAddress = $replyToAddress;
         $this->onQueue('high');
         $this->to = $to;
         $this->template = $template;
@@ -45,7 +47,7 @@ class SendEmailJob implements ShouldQueue
     public function handle(): void
     {
         Mail::to($this->to)
-           ->send(new Email($this->template, $this->replacements, $this->fromAddress));
+           ->send(new Email($this->template, $this->replacements, $this->fromAddress, $this->replyToAddress));
     }
 
     public function tags(): array
