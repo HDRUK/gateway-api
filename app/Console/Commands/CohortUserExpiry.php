@@ -71,11 +71,11 @@ class CohortUserExpiry extends Command
                         $this->expireRequest($r, $expiryField);
                         $this->removePermissions($r);
                         $this->createLog($r, $u);
-                        $this->sendEmail($r->id, CohortRequest::REQUEST_EXPIRED, $trueExpiryDate);
+                        $this->sendEmail($r->id, 'cohort.discovery.access.expired', $trueExpiryDate);
                     }
                 } elseif (in_array($diff, $warnings)) {
                     if (in_array($r->request_status, CohortRequest::ACCESS_GRANTING_STATUSES, true)) {
-                        $this->sendEmail($r->id, 'WILL_EXPIRE', $trueExpiryDate);
+                        $this->sendEmail($r->id, 'cohort.discovery.access.will.expire', $trueExpiryDate);
                     }
                 }
                 break;
@@ -85,11 +85,11 @@ class CohortUserExpiry extends Command
                     if ($r->nhse_sde_request_status === CohortRequest::REQUEST_APPROVED) {
                         $this->expireRequest($r, $expiryField);
                         $this->createLog($r, $u);
-                        $this->sendEmail($r->id, CohortRequest::REQUEST_EXPIRED, $trueExpiryDate);
+                        $this->sendEmail($r->id, 'cohort.request.nhs.expired', $trueExpiryDate);
                     }
                 } elseif (in_array($diff, $warnings)) {
                     if ($r->nhse_sde_request_status === CohortRequest::REQUEST_APPROVED) {
-                        $this->sendEmail($r->id, 'WILL_EXPIRE', $trueExpiryDate);
+                        $this->sendEmail($r->id, 'cohort.discovery.access.will.expire', $trueExpiryDate);
                     }
                 }
                 break;
@@ -144,7 +144,7 @@ class CohortUserExpiry extends Command
         }
     }
 
-    private function sendEmail(int $cohortId, string $cohortRequestStatus, Carbon $expiryDate): void
+    private function sendEmail(int $cohortId, string $identifier, Carbon $expiryDate): void
     {
         try {
             $cohort = CohortRequest::where('id', $cohortId)->first();
@@ -152,16 +152,6 @@ class CohortUserExpiry extends Command
             $user = User::where('id', $cohortRequestUserId)->first();
             $userEmail = ($user['preferred_email'] === 'primary') ?
                 $user['email'] : $user['secondary_email'];
-            $identifier = null;
-            switch ($cohortRequestStatus) {
-                case 'WILL_EXPIRE':
-                    $identifier = 'cohort.discovery.access.will.expire';
-                    break;
-                case 'EXPIRED':
-                    $identifier = 'cohort.discovery.access.expired';
-                    break;
-            }
-
             $to = [
                 'to' => [
                     'email' => $userEmail,
@@ -179,9 +169,7 @@ class CohortUserExpiry extends Command
                 '[[COHORT_DISCOVERY_RENEW_URL]]' => Config::get('cohort.cohort_discovery_renew_url'),
             ];
 
-            if ($identifier) {
-                app(EmailManager::class)->send($identifier, $to, $replacements);
-            }
+            app(EmailManager::class)->send($identifier, $to, $replacements);
         } catch (Exception $e) {
             Auditor::log([
                 'action_type' => 'EXCEPTION',
