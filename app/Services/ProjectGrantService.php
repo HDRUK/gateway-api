@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Context\PartnerContext;
 use App\Models\ProjectGrant;
 use App\Models\ProjectGrantVersion;
 use App\Models\ProjectGrantVersionHasDataset;
@@ -26,6 +27,7 @@ class ProjectGrantService
         $sortDirection = array_key_exists(1, $tmp) ? $tmp[1] : 'asc';
 
         $query = ProjectGrant::query()
+            ->forPartnerContext(app(PartnerContext::class)->getPartner())
             ->when($pid, fn (Builder $q) => $q->where('pid', '=', $pid))
             ->when($userId, fn (Builder $q) => $q->where('user_id', '=', $userId))
             ->when($teamId, fn (Builder $q) => $q->where('team_id', '=', $teamId))
@@ -61,7 +63,7 @@ class ProjectGrantService
 
     public function findById(int $projectGrantId, bool $withRelated): ?ProjectGrant
     {
-        $query = ProjectGrant::withTrashed()->where(['id' => $projectGrantId]);
+        $query = ProjectGrant::withTrashed()->forPartnerContext(app(PartnerContext::class)->getPartner())->where(['id' => $projectGrantId]);
         if ($withRelated) {
             $query = $query->with([
                 'datasets',
@@ -85,6 +87,7 @@ class ProjectGrantService
                 'pid' => $data['pid'],
                 'user_id' => $userId,
                 'team_id' => $teamId,
+                'partner_context' => app(PartnerContext::class)->getPartner(),
             ]);
 
             $version = ProjectGrantVersion::create([

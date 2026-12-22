@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V2;
 
+use App\Context\PartnerContext;
 use Config;
 use Auditor;
 use Exception;
@@ -102,7 +103,7 @@ class UserPublicationController extends Controller
             $paperTitle = $request->query('paper_title', null);
             $perPage = request('per_page', Config::get('constants.per_page'));
 
-            $publications = Publication::where([
+            $publications = Publication::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where([
                     'owner_id' => $userId,
                     'status' => strtoupper($status),
                 ])
@@ -187,7 +188,7 @@ class UserPublicationController extends Controller
         $this->checkAccess($request->all(), null, $userId, 'user');
 
         try {
-            $counts = Publication::where('owner_id', $userId)->applyCount();
+            $counts = Publication::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where('owner_id', $userId)->applyCount();
 
             Auditor::log([
                 'action_type' => 'GET',
@@ -274,12 +275,17 @@ class UserPublicationController extends Controller
         $this->checkAccess($input, null, $userId, 'user');
 
         try {
-            $publication = Publication::where([
+            $publication = Publication::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where([
                                 'owner_id' => $userId,
                                 'id' => $id,
                             ])
                             ->with(['tools', 'durs', 'collections', 'keywords:id,name'])
                             ->first();
+            if (!$publication) {
+                return response()->json([
+                    'message' => Config::get('statuscodes.STATUS_NOT_FOUND.message'),
+                ], Config::get('statuscodes.STATUS_NOT_FOUND.code'));
+            }
             $publication->setAttribute('datasets', $publication->allDatasets);
             $publication->setRelation('keywords', $publication->keywords->pluck('name'));
 
@@ -403,6 +409,7 @@ class UserPublicationController extends Controller
                 'team_id' => array_key_exists('team_id', $input) ? $input['team_id'] : null,
                 'owner_id' => $userId,
                 'status' => $request['status'],
+                'partner_context' => app(PartnerContext::class)->getPartner(),
             ]);
             $publicationId = (int)$publication->id;
 
@@ -539,7 +546,12 @@ class UserPublicationController extends Controller
     {
         $input = $request->all();
         $jwtUser = $request->jwtUser();
-        $initPublication = Publication::withTrashed()->where('id', $id)->first();
+        $initPublication = Publication::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->withTrashed()->where('id', $id)->first();
+        if (!$initPublication) {
+            return response()->json([
+                'message' => Config::get('statuscodes.STATUS_NOT_FOUND.message'),
+            ], Config::get('statuscodes.STATUS_NOT_FOUND.code'));
+        }
         $this->checkAccess($input, null, $initPublication->owner_id, 'user');
 
         try {
@@ -548,7 +560,7 @@ class UserPublicationController extends Controller
                 throw new Exception('Cannot update current publication! Status already "ARCHIVED"');
             }
 
-            Publication::where('id', $id)->update([
+            Publication::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where('id', $id)->update([
                 'paper_title' => $input['paper_title'],
                 'authors' => $input['authors'],
                 'year_of_publication' => $input['year_of_publication'],
@@ -695,7 +707,12 @@ class UserPublicationController extends Controller
     {
         $input = $request->all();
         $jwtUser = $request->jwtUser();
-        $publicationModel = Publication::withTrashed()->where('id', $id)->first();
+        $publicationModel = Publication::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->withTrashed()->where('id', $id)->first();
+        if (!$publicationModel) {
+            return response()->json([
+                'message' => Config::get('statuscodes.STATUS_NOT_FOUND.message'),
+            ], Config::get('statuscodes.STATUS_NOT_FOUND.code'));
+        }
         $this->checkAccess($input, null, $publicationModel->owner_id, 'user');
 
         try {
@@ -713,7 +730,7 @@ class UserPublicationController extends Controller
             ];
             $array = $this->checkEditArray($input, $arrayKeys);
 
-            Publication::where('id', $id)->update($array);
+            Publication::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where('id', $id)->update($array);
 
             if (array_key_exists('datasets', $input)) {
                 $datasets = $input['datasets'];
@@ -823,7 +840,12 @@ class UserPublicationController extends Controller
     {
         $input = $request->all();
         $jwtUser = $request->jwtUser();
-        $publication = Publication::where(['id' => $id, 'owner_id' => $userId])->first();
+        $publication = Publication::query()->forPartnerContext(app(PartnerContext::class)->getPartner())->where(['id' => $id, 'owner_id' => $userId])->first();
+        if (!$publication) {
+            return response()->json([
+                'message' => Config::get('statuscodes.STATUS_NOT_FOUND.message'),
+            ], Config::get('statuscodes.STATUS_NOT_FOUND.code'));
+        }
         $this->checkAccess($input, null, $publication->owner_id, 'user');
 
         try {

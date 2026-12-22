@@ -291,7 +291,7 @@ class ProjectGrantController extends Controller
         $currentUser = (int) $jwtUser['id'];
 
         try {
-            $grant = ProjectGrant::where('id', $id)->first();
+            $grant = ProjectGrant::query()->forPartnerContext($this->partnerContext->getPartner())->where('id', $id)->first();
             if (!$grant) {
                 throw new NotFoundException();
             }
@@ -359,7 +359,7 @@ class ProjectGrantController extends Controller
         $currentUser = (int) $jwtUser['id'];
 
         try {
-            $grant = ProjectGrant::where('id', $id)->first();
+            $grant = ProjectGrant::query()->forPartnerContext($this->partnerContext->getPartner())->where('id', $id)->first();
             if (!$grant) {
                 throw new NotFoundException();
             }
