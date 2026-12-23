@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Http\Requests\Search\Search;
+use App\Models\DatasetVersion;
 use App\Services\Gwdm\GwdmHandlerFactory;
+use App\Services\Search\WaveIndex;
 use Illuminate\Support\Facades\Validator;
 use Tests\TestCase;
 
@@ -63,6 +65,89 @@ class GwdmHandlerSearchableFieldsTest extends TestCase
 
         $this->assertSame(20, $fields['ageRangeMin']);
         $this->assertArrayNotHasKey('waveType', $fields);
+        $this->assertArrayNotHasKey(WaveIndex::FIELD, $fields);
+        $this->assertSame([], (new GwdmHandlerFactory())->resolve('2.0')->waveOfStudyPids($envelope));
+        $this->assertFalse($fields[WaveIndex::IS_WAVE]);
+    }
+
+    public function test_a_gwdm_2_3_wave_names_the_study_it_belongs_to(): void
+    {
+        $pids = (new GwdmHandlerFactory())->resolve('2.3')->waveOfStudyPids($this->prukEnvelope());
+
+        $this->assertSame(['15d9061c-f0c3-5475-8e94-4cd8c8404db6'], $pids);
+    }
+
+    public function test_names_each_study_once_and_skips_entries_without_a_pid(): void
+    {
+        $envelope = $this->prukEnvelope();
+        data_set($envelope, 'metadata.linkage.datasetLinkage.waveOf', [
+            ['pid' => 'first-study'],
+            ['pid' => ' '],
+            ['pid' => null, 'title' => 'Named only', 'url' => 'https://example.org/study'],
+            ['pid' => 'first-study'],
+            ['pid' => 'second-study'],
+        ]);
+
+        $pids = (new GwdmHandlerFactory())->resolve('2.3')->waveOfStudyPids($envelope);
+
+        $this->assertSame(['first-study', 'second-study'], $pids);
+    }
+
+    public function test_a_gwdm_2_3_record_that_is_no_wave_names_no_study(): void
+    {
+        $pids = (new GwdmHandlerFactory())->resolve('2.3')->waveOfStudyPids($this->abpiEnvelope());
+
+        $this->assertSame([], $pids);
+    }
+
+    public function test_indexes_the_studies_a_gwdm_2_3_wave_names(): void
+    {
+        $fields = (new GwdmHandlerFactory())->resolve('2.3')->toSearchableFields($this->prukEnvelope());
+
+        $this->assertSame(['15d9061c-f0c3-5475-8e94-4cd8c8404db6'], $fields[WaveIndex::FIELD]);
+    }
+
+    public function test_a_gwdm_2_3_record_with_a_wave_of_is_a_wave(): void
+    {
+        $fields = (new GwdmHandlerFactory())->resolve('2.3')->toSearchableFields($this->prukEnvelope());
+
+        $this->assertTrue($fields[WaveIndex::IS_WAVE]);
+    }
+
+    public function test_a_wave_of_entry_without_a_pid_still_makes_a_wave(): void
+    {
+        $envelope = $this->prukEnvelope();
+        data_set($envelope, 'metadata.linkage.datasetLinkage.waveOf', [['url' => 'https://example.com/study']]);
+
+        $fields = (new GwdmHandlerFactory())->resolve('2.3')->toSearchableFields($envelope);
+
+        $this->assertTrue($fields[WaveIndex::IS_WAVE]);
+    }
+
+    public function test_a_gwdm_2_3_record_without_a_wave_of_is_no_wave(): void
+    {
+        $handler = (new GwdmHandlerFactory())->resolve('2.3');
+        $emptyWaveOf = $this->prukEnvelope();
+        data_set($emptyWaveOf, 'metadata.linkage.datasetLinkage.waveOf', []);
+
+        $this->assertFalse($handler->toSearchableFields($this->abpiEnvelope())[WaveIndex::IS_WAVE]);
+        $this->assertFalse($handler->toSearchableFields($emptyWaveOf)[WaveIndex::IS_WAVE]);
+    }
+
+    public function test_the_collection_can_filter_and_facet_on_waves(): void
+    {
+        $fields = array_column((new DatasetVersion())->typesenseCollectionSchema()['fields'], null, 'name');
+
+        $this->assertSame('bool', $fields[WaveIndex::IS_WAVE]['type']);
+        $this->assertTrue($fields[WaveIndex::IS_WAVE]['facet']);
+    }
+
+    public function test_the_collection_can_filter_and_facet_on_study_pids(): void
+    {
+        $fields = array_column((new DatasetVersion())->typesenseCollectionSchema()['fields'], null, 'name');
+
+        $this->assertSame('string[]', $fields[WaveIndex::FIELD]['type']);
+        $this->assertTrue($fields[WaveIndex::FIELD]['facet']);
     }
 
     private function abpiEnvelope(): array
