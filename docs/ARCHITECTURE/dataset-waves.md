@@ -98,10 +98,30 @@ way would mean changing `WaveIndex` only.
 The response is the same whether the study is shown through its own partner's
 portal or on the Gateway with that partner's `RenderSchema<Partner>` flag on.
 
+## Studies and waves in search
+
+Dataset search (`POST /api/v2/search/aggregation`, `type: datasets`) facets
+and filters on `isWave`, through `config/typesense.php`'s `facet_map` and
+`filterable_map`. That's what a Studies tab and a Waves tab need:
+
+- `filters.dataset.isWave: ["false"]` returns studies, including every record
+  from before GWDM 2.3, and `["true"]` returns waves.
+- `aggregations.isWave.buckets` counts both, `{"key": "false", ...}` and
+  `{"key": "true", ...}`, for the query and the other filters. With the
+  `isWave` filter set, the counts still cover both kinds, because search works
+  out a filtered field's facet with every filter except its own.
+- Without the filter, search returns studies and waves together, as before.
+
+The facet is added to every dataset search, so the main Gateway's responses
+gain an `isWave` aggregation too. gateway-web builds its filter panel from its
+own filter list and only looks aggregations up by name, so nothing shows.
+
+Deploy this only after `typesense:reindex datasets` has added `isWave` to the
+live collection. Faceting on a field the collection lacks fails every dataset
+search.
+
 ## Not covered yet
 
 - Wave counts on search result cards, which would use a facet on `waveOfPids`.
-- Splitting search results into studies and waves; `isWave` is indexed for it
-  but search doesn't facet or filter on it yet.
 - Matching waves that name their study by a custodian's own identifier instead
   of the Gateway pid.

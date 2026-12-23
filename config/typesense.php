@@ -7,7 +7,7 @@ return [
     // Partner extensions' facet fields are added to datasets' at search time
     // (App\Partners\PartnerExtensions::facetFields), so none is listed here.
     'facet_map' => [
-        'datasets'                => 'publisherName,keywords,dataType,dataSubType,geographicLocation,formatAndStandards,accessService,containsBioSamples,sampleAvailability,isCohortDiscovery,dataProviderColl,collectionNames,dataUseTitles,deliveryLeadTime,waveType,recruitmentStatus,followUpFrequency,isLongitudinal,isFamilyBased',
+        'datasets'                => 'publisherName,keywords,dataType,dataSubType,geographicLocation,formatAndStandards,accessService,containsBioSamples,sampleAvailability,isCohortDiscovery,dataProviderColl,collectionNames,dataUseTitles,deliveryLeadTime,waveType,recruitmentStatus,followUpFrequency,isLongitudinal,isFamilyBased,isWave',
         'tools'                   => 'license,programmingLanguages,typeCategory',
         'collections'             => 'publisherName,datasetTitles,dataProviderColl',
         'dur'                     => 'publisherName,sector,datasetTitles,collectionNames,dataProviderColl,accessType',
@@ -19,7 +19,7 @@ return [
     // Fields callers may pass as pipe-delimited V2 filters (?publisherName=PIONEER|SAIL).
     // Only known facet fields are forwarded — keeps pagination/sort params out of filter_by.
     'filterable_map' => [
-        'datasets'                => ['publisherName', 'keywords', 'dataType', 'dataSubType', 'geographicLocation', 'formatAndStandards', 'accessService', 'containsBioSamples', 'sampleAvailability', 'isCohortDiscovery', 'dataProviderColl', 'collectionNames', 'dataUseTitles', 'startDate', 'endDate', 'deliveryLeadTime', 'waveType', 'recruitmentStatus', 'followUpFrequency', 'isLongitudinal', 'isFamilyBased', 'partnerContext'],
+        'datasets'                => ['publisherName', 'keywords', 'dataType', 'dataSubType', 'geographicLocation', 'formatAndStandards', 'accessService', 'containsBioSamples', 'sampleAvailability', 'isCohortDiscovery', 'dataProviderColl', 'collectionNames', 'dataUseTitles', 'startDate', 'endDate', 'deliveryLeadTime', 'waveType', 'recruitmentStatus', 'followUpFrequency', 'isLongitudinal', 'isFamilyBased', 'isWave', 'partnerContext'],
         'tools'                   => ['license', 'programmingLanguages', 'typeCategory'],
         'collections'             => ['publisherName', 'datasetTitles', 'dataProviderColl'],
         'dur'                     => ['publisherName', 'sector', 'datasetTitles', 'collectionNames', 'dataProviderColl', 'accessType'],
