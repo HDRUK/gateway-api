@@ -5,6 +5,7 @@ namespace App\Services\Gwdm;
 use App\Models\Dataset;
 use App\Models\DatasetVersion;
 use App\Models\Team;
+use App\Services\Search\WaveIndex;
 
 /**
  * Per-version metadata lifecycle handler.
@@ -209,6 +210,19 @@ abstract class GwdmMetadataHandler
     }
 
     /**
+     * @return string[]
+     */
+    public function waveOfStudyPids(array $envelope): array
+    {
+        return [];
+    }
+
+    public function isWave(array $envelope): bool
+    {
+        return false;
+    }
+
+    /**
      * Distinct biological material types for a GWDM metadata block (the inner
      * `metadata` object). Version-specific: the base has no material-type
      * concept and returns null; 2.x+ reads `tissuesSampleCollection`.
@@ -246,6 +260,7 @@ abstract class GwdmMetadataHandler
         }
 
         return [
+            WaveIndex::IS_WAVE => $this->isWave($envelope),
             'abstract' => data_get($envelope, 'metadata.summary.abstract', ''),
             'description' => data_get($envelope, 'metadata.summary.description', ''),
             'keywords' => $this->normalizeDelimited($keywords),

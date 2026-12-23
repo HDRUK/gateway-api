@@ -2,6 +2,8 @@
 
 namespace App\Services\Gwdm;
 
+use App\Services\Search\WaveIndex;
+
 /**
  * GWDM 2.3 adds population and waveOf (no behaviour change), and
  * required.recordType, so a GWDM record is no longer always a dataset:
@@ -35,7 +37,32 @@ class Gwdm23Handler extends Gwdm2xHandler
             'followUpFrequency' => $this->nonEmptyString(data_get($population, 'followUpSchedule.frequency')),
             'isLongitudinal' => $this->booleanOrNull(data_get($population, 'studyDesign.isLongitudinal')),
             'isFamilyBased' => $this->booleanOrNull(data_get($population, 'studyDesign.isFamilyBased')),
+            WaveIndex::FIELD => $this->waveOfStudyPids($envelope),
         ]);
+    }
+
+    public function isWave(array $envelope): bool
+    {
+        return ! in_array(data_get($envelope, 'metadata.linkage.datasetLinkage.waveOf'), [null, [], ''], true);
+    }
+
+    /**
+     * @return string[]
+     */
+    public function waveOfStudyPids(array $envelope): array
+    {
+        $waveOf = data_get($envelope, 'metadata.linkage.datasetLinkage.waveOf');
+
+        if (! is_array($waveOf)) {
+            return [];
+        }
+
+        $pids = array_map(
+            fn (mixed $entry) => is_array($entry) ? $this->nonEmptyString($entry['pid'] ?? null) : null,
+            $waveOf,
+        );
+
+        return array_values(array_unique(array_filter($pids, fn (?string $pid) => $pid !== null)));
     }
 
     public function isDatasetRecord(array $envelope): bool

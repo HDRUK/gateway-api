@@ -8,6 +8,7 @@ use App\Observers\DatasetVersionObserver;
 use App\Partners\PartnerExtensions;
 use App\Services\DatasetService;
 use App\Services\Gwdm\GwdmHandlerFactory;
+use App\Services\Search\WaveIndex;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -392,6 +393,7 @@ class DatasetVersion extends BaseTypesenseModel
             $this->version,
             false,
             $this,
+            applySupplementary: false,
         );
 
         // All metadata-derived searchable fields (including version-specific ones
@@ -523,6 +525,7 @@ class DatasetVersion extends BaseTypesenseModel
                 ['name' => 'followUpFrequency',            'type' => 'string',   'facet' => true, 'optional' => true],
                 ['name' => 'isLongitudinal',               'type' => 'bool',     'facet' => true, 'optional' => true],
                 ['name' => 'isFamilyBased',                'type' => 'bool',     'facet' => true, 'optional' => true],
+                ...WaveIndex::schemaFields(),
                 // Each partner extension's own fields (App\Partners); empty for
                 // records from other partners.
                 ...app(PartnerExtensions::class)->searchFields(),
