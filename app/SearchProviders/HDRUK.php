@@ -14,11 +14,14 @@ use App\Services\Search\DataCustodianHydrator;
 use App\Services\Search\DataCustodianNetworkHydrator;
 use App\Services\Search\DatasetHydrator;
 use App\Services\Search\DataUseHydrator;
+use App\Services\Search\MetadataSummaryIndex;
+use App\Services\Search\MetadataSummarySearch;
 use App\Services\Search\PublicationHydrator;
 use App\Services\Search\ToolHydrator;
 use App\Services\Search\VariableSearch;
 use App\Services\TypesenseService;
 use Illuminate\Support\Str;
+use Laravel\Pennant\Feature;
 
 class HDRUK implements SearchProvider
 {
@@ -62,6 +65,9 @@ class HDRUK implements SearchProvider
         'data_custodian_networks' => \App\Models\DataProviderColl::class,
         'data_custodians'         => \App\Models\Team::class,
     ];
+
+    /** Pennant flag: dataset searches with text use the semantic search. */
+    public const SEMANTIC_SEARCH_FLAG = 'SemanticDatasetSearch';
 
     public function isDeferred(): bool
     {
@@ -157,17 +163,32 @@ class HDRUK implements SearchProvider
     {
         $modelClass = self::TYPESENSE_MODEL_MAP[$type];
         $model      = new $modelClass();
-        $filterBy   = implode(' && ', $this->filterClauses($type, $params));
-
-        $result = app(TypesenseService::class)->rawSearch(
-            $model->searchableAs(),
-            $query,
-            array_merge(
-                $this->baseSearchParameters($model),
-                ['per_page' => $limit, 'page' => 1],
-                $filterBy !== '' ? ['filter_by' => $filterBy] : []
-            )
+        $semantic    = $this->semanticMatches($query, $type);
+        $semanticIds = $semantic === null ? null : array_keys($semantic);
+        $filterBy = implode(' && ', $this->filterClauses($type, $params, $semanticIds));
+        $searchParams = array_merge(
+            $this->baseSearchParameters($model),
+            ['per_page' => $limit, 'page' => 1],
+            $filterBy !== '' ? ['filter_by' => $filterBy] : []
         );
+
+        if ($semanticIds === null) {
+            // Keyword export
+            $result = app(TypesenseService::class)->rawSearch($model->searchableAs(), $query, $searchParams);
+        } else {
+            // multiSearch sends a POST body: the id list and its sort are too
+            // long for rawSearch's GET (Typesense allows 4,000 characters).
+            $result = app(TypesenseService::class)->multiSearch([array_merge(
+                ['collection' => $model->searchableAs(), 'q' => '*'],
+                $searchParams,
+                ! empty($semanticIds) ? ['sort_by' => $this->semanticSort($semanticIds)] : []
+            )])['results'][0] ?? [];
+
+            // multiSearch reports a failure inside the result rather than throwing.
+            if (isset($result['error'])) {
+                throw new \RuntimeException("Typesense semantic export failed: {$result['error']}");
+            }
+        }
 
         return array_values($this->hydrate($this->mapHitsToElastic($result['hits'] ?? [], $type), $type));
     }
@@ -286,9 +307,12 @@ class HDRUK implements SearchProvider
 
     /**
      * Every filter_by clause for a search, keyed by field: the filter panel's
-     * filters, the advanced rule tree and the partner scope.
+     * filters, the advanced rule tree, the semantic matches and the partner scope.
+     *
+     * @param  int[]|null  $semanticIds  the keys of semanticMatches(); null when
+     *                                   the search is by keyword
      */
-    private function filterClauses(string $type, array $params): array
+    private function filterClauses(string $type, array $params, ?array $semanticIds = null): array
     {
         $clauses = $this->buildFilterClauses($type, $params);
 
@@ -310,6 +334,13 @@ class HDRUK implements SearchProvider
         if ($variableTerms !== []) {
             $ids = app(VariableSearch::class)->matchingDatasetIds($variableTerms);
             $clauses['variables'] = 'dataset_id:=[' . implode(',', array_map('intval', $ids ?: [0])) . ']';
+        }
+
+        // Datasets the summary index matched to the search text.
+        // Keyed apart from the facet fields, and with no match it
+        // filters to nothing. Their order is applied separately, as the sort.
+        if ($semanticIds !== null) {
+            $clauses['semantic'] = 'dataset_id:=[' . implode(',', array_map('intval', $semanticIds ?: [0])) . ']';
         }
 
         // Inject the partner context scope. Using $clauses ensures the filter
@@ -344,12 +375,89 @@ class HDRUK implements SearchProvider
         ));
     }
 
+    /**
+     * Datasets matching the search text in the metadata summary index, best
+     * match first, keyed by id, each with its similarity (tier, distance,
+     * containsWords; see MetadataSummarySearch::matchingSimilarities()). Null
+     * to search by keyword as before: for other types, an empty query, the
+     * flag off, the index disabled, or the summary search failing.
+     *
+     * The ids are both the filter and the sort, so it is asked once per search.
+     *
+     * @return array<int, array{tier: string, distance: float|null, containsWords: bool}>|null
+     */
+    private function semanticMatches(string $query, string $type): ?array
+    {
+        $text = trim($query);
+        if ($type !== 'datasets' || $text === ''
+            || !Feature::active(self::SEMANTIC_SEARCH_FLAG)
+            || !MetadataSummaryIndex::enabled()) {
+            return null;
+        }
+
+        try {
+            return app(MetadataSummarySearch::class)->matchingSimilarities([$text]);
+        } catch (\Throwable $e) {
+            \Log::warning('Semantic dataset search failed; using keyword search', [
+                'error' => $e->getMessage(),
+            ]);
+
+            return null;
+        }
+    }
+
+    /**
+     * A sort_by that keeps the semantic ranking: the first id scores highest.
+     * Typesense sorts before paging, so page 1 holds the best matches.
+     *
+     * @param  int[]  $ids  best first, as semanticMatches() orders them
+     */
+    private function semanticSort(array $ids): string
+    {
+        $count  = count($ids);
+        $scores = [];
+        foreach (array_values($ids) as $position => $id) {
+            $scores[] = '(dataset_id:=' . (int) $id . '):' . ($count - $position);
+        }
+
+        return '_eval([' . implode(',', $scores) . ']):desc';
+    }
+
+    /**
+     * The main query's sort_by, or null for Typesense's default (best keyword
+     * match first). Only the relevance sort ('score') is decided here; title
+     * and date sorts are applied to the page afterwards by sort().
+     *
+     * @param  int[]|null  $semanticIds
+     */
+    private function sortBy(string $query, string $sortField, ?array $semanticIds): ?string
+    {
+        if ($sortField !== 'score') {
+            return null;
+        }
+
+        // Semantic search: the meaning ranking is the relevance order.
+        if (!empty($semanticIds)) {
+            return $this->semanticSort($semanticIds);
+        }
+
+        // Empty query has no relevance to rank on, so return results in random
+        // order. Direction is meaningless for random but Typesense's sort_by
+        // parser requires one.
+        return $query === '' ? '_rand():asc' : null;
+    }
+
     private function searchViaTypesense(string $query, string $type, array $params): array
     {
-        $modelClass = self::TYPESENSE_MODEL_MAP[$type];
-        $model      = new $modelClass();
-        $collection = $model->searchableAs();
-        $q          = $query ?: '*';
+        $modelClass  = self::TYPESENSE_MODEL_MAP[$type];
+        $model       = new $modelClass();
+        $collection  = $model->searchableAs();
+        $semantic    = $this->semanticMatches($query, $type);
+        $semanticIds = $semantic === null ? null : array_keys($semantic);
+        // With semantic search the summary index has already matched the text,
+        // so every query here only filters, counts and orders those datasets.
+        // A real q would drop the ones matched by meaning alone.
+        $q           = $semanticIds !== null ? '*' : ($query ?: '*');
 
         $searchParams = array_merge($this->baseSearchParameters($model), [
             'per_page' => (int) ($params['per_page'] ?? 20),
@@ -361,7 +469,7 @@ class HDRUK implements SearchProvider
             $searchParams = array_merge($searchParams, TypesenseService::facetParams($facetFields));
         }
 
-        $clauses = $this->filterClauses($type, $params);
+        $clauses = $this->filterClauses($type, $params, $semanticIds);
 
         $combinedFilterBy = implode(' && ', $clauses);
         if ($combinedFilterBy !== '') {
@@ -375,14 +483,12 @@ class HDRUK implements SearchProvider
         // unaffected and use the main query's facet_counts as-is.
         $selfFilteredFields = array_values(array_intersect($facetFields, array_keys($clauses)));
 
-        // Empty query has no relevance to rank on, instruct typesense to return results in random order.
-        [$sortField]   = explode(':', $params['sort'] ?? 'score:desc', 2);
-        $isRandomOrder = $query === '' && $sortField === 'score';
-        $searches      = [array_merge(
+        [$sortField] = explode(':', $params['sort'] ?? 'score:desc', 2);
+        $sortBy      = $this->sortBy($query, $sortField, $semanticIds);
+        $searches    = [array_merge(
             ['collection' => $collection, 'q' => $q],
             $searchParams,
-            // Direction is meaningless for random but Typesense's sort_by parser requires one.
-            $isRandomOrder ? ['sort_by' => '_rand():asc'] : []
+            $sortBy !== null ? ['sort_by' => $sortBy] : []
         )];
         foreach ($selfFilteredFields as $field) {
             $exclusionFilterBy = implode(' && ', array_diff_key($clauses, [$field => null]));
@@ -474,7 +580,7 @@ class HDRUK implements SearchProvider
             $popSizeAgg = ['populationSize' => ['buckets' => $buckets]];
         }
 
-        $elasticHits = $this->mapHitsToElastic($result['hits'] ?? [], $type);
+        $elasticHits = $this->withSimilarity($this->mapHitsToElastic($result['hits'] ?? [], $type), $semantic);
         $hydrated    = $this->hydrate($elasticHits, $type, $params['view_type'] ?? 'full');
         $sorted      = $this->sort($hydrated, $type, $params['sort'] ?? 'score:desc');
         $entityIds   = array_column($elasticHits, '_id');
@@ -483,18 +589,26 @@ class HDRUK implements SearchProvider
         // rendered; drops on other pages aren't visible without hydrating them.
         $total       = max(0, ($result['found'] ?? 0) - (count($elasticHits) - count($hydrated)));
 
+        // The terms say what was asked; the clauses' id lists (up to 250 per
+        // term) would only bloat the log. The semantic text is already the
+        // searchTerm, so just record that it was searched by meaning.
+        $loggedFilters = $clauses;
+        if (isset($clauses['variables'])) {
+            $loggedFilters['variables'] = $this->variableTerms($type, $params);
+        }
+        if (isset($clauses['semantic'])) {
+            $loggedFilters['semantic'] = true;
+        }
+
         LogSearchAnalytics::dispatch(new SearchAnalyticsData(
             uuid: (string) Str::uuid(),
             entityType: $type,
             searchTerm: $query,
-            // The terms say what was asked; the clause's id list (up to 250
-            // per term) would only bloat the log.
-            filters: isset($clauses['variables'])
-                ? array_merge($clauses, ['variables' => $this->variableTerms($type, $params)])
-                : $clauses,
+            filters: $loggedFilters,
             dataSource: $params['dataSource'] ?? 'HDRUK',
             entityIds: $entityIds,
             entitiesReturned: $total,
+            similarities: $this->loggedSimilarities($elasticHits),
         ));
 
         return [
@@ -504,6 +618,51 @@ class HDRUK implements SearchProvider
             'aggregations' => array_merge($this->mapFacetsToAggregations($facetCounts), $dateRangeAggs, $popSizeAgg),
             'ids'          => $entityIds,
         ];
+    }
+
+    /**
+     * Each semantic hit with how well it matched, as `similarity` (tier,
+     * distance, containsWords), for the front end to show. Keyword hits
+     * ($similarities null) are returned unchanged: keyword search has no
+     * comparable score, so the field is left out rather than faked.
+     *
+     * @param  array<int, array{tier: string, distance: float|null, containsWords: bool}>|null  $similarities
+     */
+    private function withSimilarity(array $hits, ?array $similarities): array
+    {
+        if ($similarities === null) {
+            return $hits;
+        }
+
+        foreach ($hits as &$hit) {
+            $similarity = $similarities[(int) ($hit['_id'] ?? 0)] ?? null;
+            if ($similarity !== null) {
+                $hit['similarity'] = $similarity;
+            }
+        }
+        unset($hit);
+
+        return $hits;
+    }
+
+    /**
+     * The page's similarities for the analytics log, in page order, for
+     * tuning the cut-off and tiers later. Empty for keyword searches.
+     */
+    private function loggedSimilarities(array $hits): array
+    {
+        $logged = [];
+        foreach ($hits as $hit) {
+            if (isset($hit['similarity'])) {
+                $logged[] = [
+                    'id' => (int) $hit['_id'],
+                    'tier' => $hit['similarity']['tier'],
+                    'distance' => $hit['similarity']['distance'],
+                ];
+            }
+        }
+
+        return $logged;
     }
 
     /**
