@@ -355,6 +355,17 @@ return [
         ],
     ],
     [
+        'name' => 'datasets.waves',
+        'method' => 'get',
+        'path' => '/datasets/{id}/waves',
+        'methodController' => 'DatasetWavesController@index',
+        'namespaceController' => 'App\Http\Controllers\Api\V2',
+        'middleware' => [],
+        'constraint' => [
+            'id' => '[0-9]+',
+        ],
+    ],
+    [
         'name' => 'datasets',
         'method' => 'post',
         'path' => '/datasets',
